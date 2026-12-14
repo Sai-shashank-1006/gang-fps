@@ -1,0 +1,47 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  background: #000;
+  color: #fff;
+  font: 600 18px system-ui, sans-serif;
+}
+canvas { display: block; }
+[hidden] { display: none !important; }
+
+#crosshair {
+  position: fixed; left: 50%; top: 50%;
+  width: 6px; height: 6px; margin: -3px;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
+}
+
+#touch { position: fixed; inset: 0; display: none; touch-action: none; }
+.touch #touch { display: block; }
+#joy {
+  position: fixed; width: 110px; height: 110px; margin: -55px;
+  border-radius: 50%; background: #fff2; border: 2px solid #fff6;
+  pointer-events: none;
+}
+#knob {
+  position: absolute; left: 33px; top: 33px; width: 44px; height: 44px;
+  border-radius: 50%; background: #fffa;
+}
+#jump {
+  position: fixed; right: 28px; bottom: 28px; width: 80px; height: 80px;
+  border-radius: 50%; border: 2px solid #fff8; background: #fff3;
+  color: #fff; font: inherit; font-size: 14px;
+}
+
+.overlay {
+  position: fixed; inset: 0; display: flex;
+  align-items: center; justify-content: center; text-align: center;
+  background: #000b; font-size: 28px;
+}
+#rotate { display: none; z-index: 10; background: #000; }
+@media (orientation: portrait) { .touch #rotate { display: flex; } }
