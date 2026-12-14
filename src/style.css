@@ -44,4 +44,19 @@ canvas { display: block; }
   background: #000b; font-size: 28px;
 }
 #rotate { display: none; z-index: 10; background: #000; }
+
+input { user-select: text; -webkit-user-select: text; }
+#menu { z-index: 5; background: #0d1117d9; font-size: 18px; }
+.panel { display: flex; flex-direction: column; gap: 10px; width: min(360px, 90vw); }
+.panel h1, .panel h2 { margin: 0 0 4px; }
+.panel input, .panel button { font: inherit; padding: 10px 14px; border: 0; border-radius: 8px; }
+.panel button { background: #3f7cac; color: #fff; cursor: pointer; }
+.panel button:disabled { opacity: 0.5; }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; min-width: 0; }
+#code { text-transform: uppercase; letter-spacing: 4px; text-align: center; }
+#roomCode { color: #e0a458; letter-spacing: 4px; }
+#modes button.on { background: #e0a458; color: #000; }
+.locked { pointer-events: none; }
+.panel p { margin: 0; font-weight: 400; }
 @media (orientation: portrait) { .touch #rotate { display: flex; } }

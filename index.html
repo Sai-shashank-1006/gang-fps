@@ -12,7 +12,27 @@
     <div id="joy"><div id="knob"></div></div>
     <button id="jump">JUMP</button>
   </div>
-  <div id="overlay" class="overlay"></div>
+  <div id="play" class="overlay" hidden>Click to play</div>
+  <div id="menu" class="overlay">
+    <div id="start" class="panel">
+      <h1>ARENA</h1>
+      <input id="name" maxlength="12" placeholder="Your name" autocomplete="off">
+      <button id="create">Create room</button>
+      <div class="row">
+        <input id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button id="join">Join room</button>
+      </div>
+      <p id="status"></p>
+    </div>
+    <div id="room" class="panel" hidden>
+      <h2>Room <span id="roomCode"></span></h2>
+      <button id="copy">Copy invite link</button>
+      <p id="list"></p>
+      <div id="modes" class="row"><button data-mode="ffa">FFA</button><button data-mode="tdm">TDM</button></div>
+      <button id="go" hidden>Start</button>
+      <p id="wait">Waiting for the host to start…</p>
+    </div>
+  </div>
   <div id="rotate" class="overlay">Rotate your phone to landscape</div>
   <script type="module" src="/src/main.js"></script>
 </body>

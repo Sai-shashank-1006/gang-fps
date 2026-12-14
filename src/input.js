@@ -13,19 +13,22 @@ function look(dx, dy, sens) {
   input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - dy * sens));
 }
 
-// Overlay: click to lock the mouse on PC, tap to go fullscreen landscape on phones.
-const overlay = document.getElementById('overlay');
-overlay.textContent = isTouch ? 'Tap to play' : 'Click to play';
-overlay.onclick = () => {
-  if (!isTouch) return document.body.requestPointerLock();
-  overlay.hidden = true;
+export function goFullscreen() {
   document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock('landscape')).catch(() => {});
-};
-document.addEventListener('pointerlockchange', () => { overlay.hidden = !!document.pointerLockElement; });
+}
+
+// PC: "Click to play" locks the mouse and comes back when the lock is released (Esc).
+const playPrompt = document.getElementById('play');
+playPrompt.onclick = () => document.body.requestPointerLock();
+export function showPlayPrompt() {
+  playPrompt.hidden = isTouch || !!document.pointerLockElement;
+}
+document.addEventListener('pointerlockchange', showPlayPrompt);
 
 // PC: WASD + space, pointer-lock mouse look.
 let keys = {};
 function onKey(e) {
+  if (e.target.tagName === 'INPUT') return;
   keys[e.code] = e.type === 'keydown';
   input.x = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   input.y = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
