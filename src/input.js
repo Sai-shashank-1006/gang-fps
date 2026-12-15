@@ -2,7 +2,7 @@ export const isTouch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', isTouch);
 
 // x = strafe, y = forward, both in [-1, 1]; yaw/pitch in radians.
-export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false };
+export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false };
 
 const MOUSE_SENS = 0.0022;
 const TOUCH_SENS = 0.005;
@@ -25,7 +25,7 @@ export function showPlayPrompt() {
 }
 document.addEventListener('pointerlockchange', showPlayPrompt);
 
-// PC: WASD + space, pointer-lock mouse look.
+// PC: WASD + space, pointer-lock mouse look, left button fires.
 let keys = {};
 function onKey(e) {
   if (e.target.tagName === 'INPUT') return;
@@ -36,25 +36,30 @@ function onKey(e) {
 }
 addEventListener('keydown', onKey);
 addEventListener('keyup', onKey);
-addEventListener('blur', () => { keys = {}; input.x = input.y = 0; input.jump = false; });
+addEventListener('blur', () => { keys = {}; input.x = input.y = 0; input.jump = input.fire = false; });
 document.addEventListener('mousemove', e => {
   if (document.pointerLockElement) look(e.movementX, e.movementY, MOUSE_SENS);
 });
+document.addEventListener('mousedown', e => { if (e.button === 0 && document.pointerLockElement) input.fire = true; });
+document.addEventListener('mouseup', e => { if (e.button === 0) input.fire = false; });
 
 // Phone: left 40% is a floating joystick, the rest is drag-to-look. Each finger is tracked by pointerId.
+// Buttons with data-hold set that input flag while pressed; FIRE also looks, so one thumb can shoot and aim.
 if (isTouch) {
   const pad = document.getElementById('touch');
   const joy = document.getElementById('joy');
   const knob = document.getElementById('knob');
-  const jumpBtn = document.getElementById('jump');
-  let joyId = null, lookId = null, jumpId = null, ox = 0, oy = 0, lx = 0, ly = 0;
+  const held = {}; // pointerId → the input flag its button holds
+  let joyId = null, lookId = null, ox = 0, oy = 0, lx = 0, ly = 0;
   joy.hidden = true;
   document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch-zoom
 
   pad.addEventListener('pointerdown', e => {
-    if (e.target === jumpBtn) {
-      jumpId = e.pointerId;
-      input.jump = true;
+    const flag = e.target.dataset.hold;
+    if (flag) {
+      held[e.pointerId] = flag;
+      input[flag] = true;
+      if (flag !== 'fire') return;
     } else if (e.clientX < innerWidth * 0.4) {
       if (joyId !== null) return;
       joyId = e.pointerId; ox = e.clientX; oy = e.clientY;
@@ -62,9 +67,9 @@ if (isTouch) {
       joy.style.top = oy + 'px';
       knob.style.transform = '';
       joy.hidden = false;
-    } else if (lookId === null) {
-      lookId = e.pointerId; lx = e.clientX; ly = e.clientY;
+      return;
     }
+    if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
   });
 
   pad.addEventListener('pointermove', e => {
@@ -83,8 +88,8 @@ if (isTouch) {
 
   const end = e => {
     if (e.pointerId === joyId) { joyId = null; input.x = input.y = 0; joy.hidden = true; }
-    else if (e.pointerId === lookId) lookId = null;
-    else if (e.pointerId === jumpId) { jumpId = null; input.jump = false; }
+    if (e.pointerId === lookId) lookId = null;
+    if (held[e.pointerId]) { input[held[e.pointerId]] = false; delete held[e.pointerId]; }
   };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);

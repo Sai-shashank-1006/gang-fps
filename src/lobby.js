@@ -1,30 +1,28 @@
 import { isTouch, goFullscreen } from './input.js';
-import { room, join, send, inviteLink } from './net.js';
+import { room, on, join, send, inviteLink } from './net.js';
 
 const $ = id => document.getElementById(id);
 
-// Start screen (name, create, join by code), then the room screen until the host starts.
-// Calls onPlay once the match is running, straight away for late joiners.
-export function startMenu(onPlay) {
+// Outside a match the menu shows the room screen: code, scoreboard, the host's mode buttons and Start,
+// and after a match the result.
+export function renderMenu() {
+  const host = room.host === room.myId, playing = room.phase === 'play';
+  $('menu').hidden = playing;
+  $('hud').hidden = !playing;
+  $('roomCode').textContent = room.code;
+  $('win').textContent = room.win;
+  $('win').hidden = room.phase !== 'over';
+  for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === room.mode);
+  $('modes').classList.toggle('locked', !host);
+  $('go').hidden = !host;
+  $('wait').hidden = host;
+}
+
+// Start screen: name, create a room, or join one by code (invite links fill the code in).
+export function startMenu() {
   const name = $('name'), code = $('code'), status = $('status');
   name.value = localStorage.getItem('name') || '';
   code.value = location.hash.slice(1); // invite links end in #CODE
-  let playing = false;
-
-  function render() {
-    if (room.phase === 'play' && !playing) {
-      playing = true;
-      $('menu').hidden = true;
-      return onPlay();
-    }
-    const host = room.host === room.myId;
-    $('roomCode').textContent = room.code;
-    $('list').textContent = room.players.map(p => p.name).join(' · ');
-    for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === room.mode);
-    $('modes').classList.toggle('locked', !host);
-    $('go').hidden = !host;
-    $('wait').hidden = host;
-  }
 
   async function enter(roomCode) {
     const n = name.value.trim();
@@ -34,7 +32,7 @@ export function startMenu(onPlay) {
     $('create').disabled = $('join').disabled = true;
     status.textContent = 'Connecting…';
     try {
-      await join(n, roomCode, render, () => { $('lost').hidden = false; });
+      await join(n, roomCode);
     } catch (e) {
       status.textContent = e.message;
       $('create').disabled = $('join').disabled = false;
@@ -42,7 +40,7 @@ export function startMenu(onPlay) {
     }
     $('start').hidden = true;
     $('room').hidden = false;
-    render();
+    renderMenu();
   }
 
   $('create').onclick = () => enter('');
@@ -52,5 +50,6 @@ export function startMenu(onPlay) {
     : prompt('Copy this link:', inviteLink()); // clipboard needs https; plain-http LAN testing falls back here
   $('modes').onclick = e => { if (e.target.dataset.mode) send({ t: 'mode', mode: e.target.dataset.mode }); };
   $('go').onclick = () => send({ t: 'start' });
+  on.lost = () => { $('lost').hidden = false; };
   $('lost').onclick = () => location.reload(); // the #CODE in the address keeps the room for rejoining
 }

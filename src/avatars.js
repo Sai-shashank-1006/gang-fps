@@ -26,7 +26,7 @@ function addRemote(id) {
   group.add(body, head);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, head, body, label: null, name: '', t0: 0, from: new Vector3(), to: new Vector3(), yaw0: 0, yaw1: 0, pitch0: 0, pitch1: 0 };
+  const r = { id, group, head, body, label: null, name: '', enemy: true, shots: 0, dmg: 0, t0: 0, from: new Vector3(), to: new Vector3(), yaw0: 0, yaw1: 0, pitch0: 0, pitch1: 0 };
   remotes.push(r);
   return r;
 }
@@ -39,21 +39,32 @@ function removeAt(i) {
   remotes.splice(i, 1);
 }
 
-// Adds, removes and recolours avatars to match the room's player list.
+// Adds, removes, recolours and marks enemies to match the room's player list.
 export function syncRemotes(room) {
   for (let i = remotes.length - 1; i >= 0; i--) if (!room.players.some(p => p.id === remotes[i].id)) removeAt(i);
+  const myTeam = room.players.find(p => p.id === room.myId)?.team;
   for (const p of room.players) {
     if (p.id === room.myId) continue;
     const r = remotes.find(r => r.id === p.id) || addRemote(p.id);
     r.body.material.color.setHex(room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
+    r.enemy = room.mode === 'ffa' || p.team !== myTeam;
     if (r.name !== p.name) setLabel(r, p.name);
   }
 }
 
-// A new network position [x, y, z, yaw, pitch]: slide toward it from where the avatar is drawn now.
+// Dead players vanish until their next position arrives.
+export function hideRemote(id) {
+  const r = remotes.find(r => r.id === id);
+  if (r) r.group.visible = false;
+}
+
+// A new network position [x, y, z, yaw, pitch, shots]: slide toward it from where the avatar is drawn now.
+// Returns the avatar if its shot count went up, so the caller can draw the shot.
 export function setRemote(id, a, now) {
   const r = remotes.find(r => r.id === id);
-  if (!r) return;
+  if (!r) return null;
+  const fired = r.group.visible && a[5] !== r.shots;
+  r.shots = a[5];
   r.from.copy(r.group.position);
   r.yaw0 = r.group.rotation.y;
   r.pitch0 = r.head.rotation.x;
@@ -67,6 +78,7 @@ export function setRemote(id, a, now) {
     r.group.visible = true;
   }
   r.t0 = now;
+  return fired ? r : null;
 }
 
 function disposeLabel(r) {

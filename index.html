@@ -7,12 +7,27 @@
   <title>Arena</title>
 </head>
 <body>
-  <div id="crosshair"></div>
   <div id="touch">
     <div id="joy"><div id="knob"></div></div>
-    <button id="jump">JUMP</button>
+    <button id="fire" data-hold="fire">FIRE</button>
+    <button id="jump" data-hold="jump">JUMP</button>
   </div>
-  <div id="play" class="overlay" hidden>Click to play</div>
+  <div id="hud" hidden>
+    <div id="crosshair"></div>
+    <div id="hurt"></div>
+    <div id="top"><span id="clock"></span> · <span id="score"></span></div>
+    <div id="board" class="board" hidden></div>
+    <div id="feed"></div>
+    <div id="gun"></div>
+    <div id="hp"></div>
+  </div>
+  <div id="dead" class="overlay" hidden>
+    <div class="panel">
+      <h2 id="killer"></h2>
+      <p id="respawnIn"></p>
+      <div id="pick" class="row"></div>
+    </div>
+  </div>
   <div id="menu" class="overlay">
     <div id="start" class="panel">
       <h1>ARENA</h1>
@@ -25,14 +40,16 @@
       <p id="status"></p>
     </div>
     <div id="room" class="panel" hidden>
+      <h2 id="win" hidden></h2>
       <h2>Room <span id="roomCode"></span></h2>
       <button id="copy">Copy invite link</button>
-      <p id="list"></p>
+      <div id="list" class="board"></div>
       <div id="modes" class="row"><button data-mode="ffa">FFA</button><button data-mode="tdm">TDM</button></div>
       <button id="go" hidden>Start</button>
       <p id="wait">Waiting for the host to start…</p>
     </div>
   </div>
+  <div id="play" class="overlay" hidden>Click to play</div>
   <div id="lost" class="overlay" hidden>Connection lost — tap to rejoin</div>
   <div id="rotate" class="overlay">Rotate your phone to landscape</div>
   <script type="module" src="/src/main.js"></script>

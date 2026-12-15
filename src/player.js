@@ -21,11 +21,12 @@ export function placePlayer(pos) {
   input.pitch = 0;
 }
 
-export function stepPlayer(dt) {
+// speed: the held gun's moveSpeed (the LMG slows you down).
+export function stepPlayer(dt, speed = 1) {
   let mx = input.x, my = input.y;
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
-  const accel = dt * (onFloor ? GROUND_ACCEL : AIR_ACCEL);
+  const accel = dt * speed * (onFloor ? GROUND_ACCEL : AIR_ACCEL);
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw);
   vel.x += (c * mx - s * my) * accel;
   vel.z += (-s * mx - c * my) * accel;
