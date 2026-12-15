@@ -1,0 +1,35 @@
+// Game rules shared by the game and the room server (server/room.js imports this file, so no browser code here).
+
+// No sniper; the DMR gets the scope. Loadout: one primary + pistol (keys 1/2, phone: tap the gun box).
+export const RULES = {
+  hp: 100, regenAfter: 5, regenPerSec: 25, // heal after 5 s without damage
+  headshot: 1.5, pastRange: 0.6,           // damage multipliers
+  spawnShield: 2,                          // seconds, ends when you fire
+  aimAssistRange: 30,                      // metres, phones only
+  respawn: 3,                              // seconds dead
+};
+
+// rps = shots/sec, range in metres, spread = most degrees a pellet strays. Comment = time to kill, body shots.
+// scope: no aim assist or auto-fire with it.
+export const GUNS = {
+  ar:      { dmg: 20, rps: 8,  mag: 30, reload: 2,   range: 40 },                       // 0.50 s
+  smg:     { dmg: 17, rps: 12, mag: 30, reload: 1.6, range: 15 },                       // 0.42 s
+  lmg:     { dmg: 18, rps: 9,  mag: 75, reload: 4,   range: 40, moveSpeed: 0.85 },      // 0.56 s
+  dmr:     { dmg: 45, rps: 3,  mag: 12, reload: 2.5, range: Infinity, scope: true },    // 0.67 s
+  shotgun: { dmg: 13, rps: 1,  mag: 6,  reload: 3,   range: 8, pellets: 8, spread: 5 }, // 1 shot up close
+  pistol:  { dmg: 25, rps: 4,  mag: 12, reload: 1.2, range: 20 },                       // 0.75 s
+};
+
+// Health after healing: hp is what the last damage left, at time `hurt` (ms); healing starts regenAfter s later.
+export const healed = (hp, hurt, now) =>
+  Math.min(RULES.hp, hp + Math.max(0, (now - hurt) / 1000 - RULES.regenAfter) * RULES.regenPerSec);
+
+// The map in metres: the playing area is |x| < MAP_X, |z| < MAP_Z, and the TDM bases fill its two ends:
+// team 0's beyond x = -BASE_X, team 1's beyond x = BASE_X.
+export const MAP_X = 27, MAP_Z = 20, BASE_X = 20;
+
+// Whose base x is in (0 or 1), or -1. In TDM nobody in a base deals or takes damage, and enemies can't get in.
+export const baseAt = x => (x < -BASE_X ? 0 : x > BASE_X ? 1 : -1);
+
+// Fell through the floor or got past a boundary wall: the server counts it as a death.
+export const outside = (x, y, z) => y < -1 || Math.abs(x) > MAP_X || Math.abs(z) > MAP_Z;

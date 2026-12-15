@@ -1,6 +1,6 @@
 // Screen text and effects. Uses no game modules, so any of them can call it.
 const $ = id => document.getElementById(id);
-const TEAMS = ['Blue', 'Red'];
+export const TEAMS = ['Blue', 'Red'];
 const last = {};
 
 // Writes an element's text only when the value changed, so it can run every frame.

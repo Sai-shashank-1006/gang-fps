@@ -50,6 +50,9 @@ export function startMenu() {
     : prompt('Copy this link:', inviteLink()); // clipboard needs https; plain-http LAN testing falls back here
   $('modes').onclick = e => { if (e.target.dataset.mode) send({ t: 'mode', mode: e.target.dataset.mode }); };
   $('go').onclick = () => send({ t: 'start' });
-  on.lost = () => { $('lost').hidden = false; };
+  on.lost = reason => {
+    $('lost').textContent = `${reason || 'Connection lost'} — tap to rejoin`;
+    $('lost').hidden = false;
+  };
   $('lost').onclick = () => location.reload(); // the #CODE in the address keeps the room for rejoining
 }

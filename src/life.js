@@ -1,64 +1,67 @@
-import { placePlayer } from './player.js';
-import { SPAWNS } from './world.js';
+import { Vector3 } from 'three';
+import { placePlayer, EYE } from './player.js';
+import { SPAWNS, sees } from './world.js';
 import { remotes } from './avatars.js';
-import { send, nameOf, forgetPose } from './net.js';
-import { RULES, PRIMARIES, loadout, refill, switchGun } from './guns.js';
+import { room, nameOf, forgetPose } from './net.js';
+import { RULES, healed, baseAt } from './rules.js';
+import { PRIMARIES, loadout, refill, switchGun } from './guns.js';
 import { showHp, setText, flash } from './hud.js';
 
-// My health: damage from other devices' hits, healing, death and respawning.
-const RESPAWN_MS = 3000;
+// My health as the server reports it (the server deals all damage and decides deaths), and respawning.
 const $ = id => document.getElementById(id);
 export let alive = false;
-let hp = 0, hurtAt = 0, shieldEnd = 0, respawnAt = 0;
+let hp = 0, hurtAt = 0, respawnAt = 0;
 
-export function respawn(now) {
-  placePlayer(farthestSpawn());
+export function respawn() {
+  placePlayer(pickSpawn());
   hp = RULES.hp;
   alive = true;
-  shieldEnd = now + RULES.spawnShield * 1000;
   refill();
-  showHp(hp);
-  forgetPose(); // others hid me when I died: send my new position straight away
+  forgetPose(); // others hid me, and the server waits for my new position: send it straight away
   $('dead').hidden = true;
 }
 
-export const endShield = () => { shieldEnd = 0; };
-
-// Another device says its shot hit me ({ by, d, g }). At 0 HP I tell the server who killed me.
+// The server hit me: { hp } is what's left. From there it heals me the way the health bar shows.
 export function takeHit(m, now) {
-  if (!alive || now < shieldEnd) return;
-  hp -= m.d;
+  hp = m.hp;
   hurtAt = now;
-  showHp(Math.max(0, hp));
   flash('hurt', { opacity: [1, 0] }, 400);
-  if (hp > 0) return;
+}
+
+// The server says I died: { k: who killed me, 0 if I left the map; g: their gun }.
+export function die(m, now) {
   alive = false;
-  respawnAt = now + RESPAWN_MS;
-  send({ t: 'die', by: m.by, g: m.g });
-  $('killer').textContent = `Killed by ${nameOf(m.by)} · ${m.g.toUpperCase()}`;
+  hp = 0;
+  showHp(0);
+  respawnAt = now + RULES.respawn * 1000;
+  $('killer').textContent = m.k ? `Killed by ${nameOf(m.k)} · ${m.g.toUpperCase()}` : 'You left the map';
   $('dead').hidden = false;
 }
 
-// Every frame of a match: heal after regenAfter seconds without damage, or count down to respawning.
+// Every frame of a match: health as it heals, or the countdown to respawning.
 const respawnText = s => `Respawn in ${s}`;
-export function updateLife(now, dt) {
-  if (!alive) {
-    if (now >= respawnAt) respawn(now);
-    else setText('respawnIn', Math.ceil((respawnAt - now) / 1000), respawnText);
-  } else if (hp < RULES.hp && now - hurtAt > RULES.regenAfter * 1000) {
-    hp = Math.min(RULES.hp, hp + RULES.regenPerSec * dt);
-    showHp(hp);
-  }
+export function updateLife(now) {
+  if (alive) showHp(healed(hp, hurtAt, now));
+  else if (now >= respawnAt) respawn();
+  else setText('respawnIn', Math.ceil((respawnAt - now) / 1000), respawnText);
 }
 
-// The spawn whose nearest visible enemy is farthest away; ties are broken at random.
-function farthestSpawn() {
-  let best = SPAWNS[0], bestDist = -1;
+// TDM: my base's spawns; FFA: all of them. Picks one no enemy can see if there is one, and of those the
+// farthest from the nearest enemy; ties are broken at random.
+const head = new Vector3();
+function pickSpawn() {
+  let best = SPAWNS[0], bestScore = -1;
   for (const s of SPAWNS) {
-    let d = 1e6;
-    for (const r of remotes) if (r.enemy && r.group.visible) d = Math.min(d, s.distanceToSquared(r.group.position));
-    d += Math.random();
-    if (d > bestDist) { bestDist = d; best = s; }
+    if (room.mode === 'tdm' && baseAt(s.x) !== room.team) continue;
+    let near = 1000, seen = false;
+    head.set(s.x, s.y + EYE, s.z);
+    for (const r of remotes) {
+      if (!r.enemy || !r.group.visible) continue;
+      near = Math.min(near, s.distanceTo(r.group.position));
+      seen ||= sees(r.eye, head);
+    }
+    const score = near + (seen ? 0 : 1000) + Math.random();
+    if (score > bestScore) { bestScore = score; best = s; }
   }
   return best;
 }

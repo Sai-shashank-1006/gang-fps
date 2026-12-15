@@ -5,11 +5,14 @@ import { collider, pose } from './player.js';
 // the repository variable SERVER_URL.
 const SERVER = import.meta.env.DEV ? `ws://${location.host}` : import.meta.env.VITE_SERVER;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// This tab's id for the server. It survives reloads, and rejoining a match with it gives back your score.
+const TOKEN = (sessionStorage.token ||= Math.random().toString(36).slice(2));
 
 // Kept in sync with the server's 'room' messages. players: [{ id, name, team, pc, k, d }]; host is a player id;
-// phase: lobby | play | over; left: ms of the match left; teams: TDM team kills; goal: kills to win; win: the result.
-export const room = { code: '', myId: 0, host: 0, mode: 'ffa', phase: 'lobby', players: [], left: 0, teams: [0, 0], goal: 20, win: '' };
-// Handlers by message type: room, s (positions), hit, kill, and lost when the connection drops.
+// phase: lobby | play | over; left: ms of the match left; teams: TDM team kills; goal: kills to win; win: the result;
+// team: mine.
+export const room = { code: '', myId: 0, host: 0, mode: 'ffa', phase: 'lobby', players: [], left: 0, teams: [0, 0], goal: 20, win: '', team: 0 };
+// Handlers by message type: room, s (positions), hit, kill, and lost (with the server's reason) when the connection drops.
 export const on = {};
 let ws;
 
@@ -18,7 +21,7 @@ export function join(name, code) {
   const create = !code;
   if (create) code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
   return new Promise((resolve, reject) => {
-    ws = new WebSocket(`${SERVER}/room/${code}?name=${encodeURIComponent(name)}&pc=${isTouch ? 0 : 1}${create ? '&create' : ''}`);
+    ws = new WebSocket(`${SERVER}/room/${code}?name=${encodeURIComponent(name)}&pc=${isTouch ? 0 : 1}&token=${TOKEN}${create ? '&create' : ''}`);
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
       if (m.t === 'welcome') {
@@ -28,13 +31,16 @@ export function join(name, code) {
         setInterval(() => send({ t: 'k' }), 30000); // keep an idle lobby connection open
         resolve();
       }
-      if (m.t === 'room') Object.assign(room, m);
+      if (m.t === 'room') {
+        Object.assign(room, m);
+        room.team = room.players.find(p => p.id === room.myId)?.team ?? 0;
+      }
       on[m.t]?.(m);
     };
     ws.onclose = e => {
       if (e.code === 4009) join(name, '').then(resolve, reject); // code taken: pick another
       else if (!room.myId) reject(new Error(e.reason || 'Could not reach the server'));
-      else on.lost?.();
+      else on.lost?.(e.reason);
     };
   });
 }

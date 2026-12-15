@@ -7,11 +7,9 @@ import { initAvatars, syncRemotes, setRemote, hideRemote, updateRemotes } from '
 import { room, on, sendPose, nameOf } from './net.js';
 import { startMenu, renderMenu } from './lobby.js';
 import { shots, heldGun, fireGun, phoneAim, remoteShot } from './guns.js';
-import { alive, respawn, takeHit, endShield, updateLife } from './life.js';
+import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
-import { showScores, addFeed, setText, mmss } from './hud.js';
-
-const STEPS = 5; // physics sub-steps per frame
+import { showScores, addFeed, setText, mmss, TEAMS } from './hud.js';
 
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -35,17 +33,23 @@ resize();
 placePlayer(SPAWNS[0]); // the arena shows behind the menu
 startMenu();
 
-// Server messages. Entering the 'play' phase (start, restart, or joining a running match) spawns me.
-let phase = 'lobby', endsAt = 0;
+// Server messages. Entering a match (start, restart, or joining a running one) spawns me, and so does being moved
+// to the other team to even them out.
+let joinedAs = '', enemyEnd = 0, endsAt = 0;
 on.room = () => {
   syncRemotes(room);
   renderMenu();
   showScores(room);
   endsAt = performance.now() + room.left;
-  if (room.phase === phase) return;
-  phase = room.phase;
-  if (phase === 'play') { respawn(performance.now()); showPlayPrompt(); }
-  else document.exitPointerLock();
+  enemyEnd = room.mode === 'tdm' ? (room.team ? -1 : 1) : 0; // team 0's base is at the -x end
+  const as = room.phase + (room.phase === 'play' ? room.team : '');
+  if (as === joinedAs) return;
+  if (room.phase === 'play') {
+    if (joinedAs.startsWith('play')) addFeed(`Teams evened: you're on ${TEAMS[room.team]} now`, true);
+    respawn();
+    showPlayPrompt();
+  } else document.exitPointerLock();
+  joinedAs = as;
 };
 on.s = m => {
   const now = performance.now();
@@ -58,21 +62,22 @@ on.hit = m => takeHit(m, performance.now());
 on.kill = m => {
   hideRemote(m.v);
   addFeed(`${m.k ? nameOf(m.k) + ' ' : ''}[${m.g.toUpperCase()}] ${nameOf(m.v)}`, m.k === room.myId || m.v === room.myId);
+  if (m.v === room.myId) die(m, performance.now());
 };
-setInterval(() => alive && phase === 'play' && sendPose(shots), 50);
+setInterval(() => alive && room.phase === 'play' && sendPose(shots), 50);
 
 let last = 0;
 renderer.setAnimationLoop(t => {
-  const dt = Math.min(0.05, (t - last) / 1000);
+  const dt = Math.min(0.05, (t - last) / 1000); // player.js counts on frames of at most 0.05 s
   last = t;
-  if (phase === 'play') {
+  if (room.phase === 'play') {
     if (alive) {
-      for (let i = 0; i < STEPS; i++) stepPlayer(dt / STEPS, heldGun().moveSpeed || 1);
+      stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
       updatePose(dt);
       const autoFire = isTouch && phoneAim(dt);
-      if (fireGun(t, input.fire || autoFire)) endShield();
+      fireGun(t, input.fire || autoFire);
     }
-    updateLife(t, dt);
+    updateLife(t);
     setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);
   }
   camera.position.copy(eye);

@@ -31,7 +31,7 @@ function addRemote(id) {
   group.add(tilt);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, tilt, tube, head, mat, label: null, name: '', enemy: true, shots: 0, dmg: 0, t0: 0,
+  const r = { id, group, tilt, tube, head, mat, label: null, name: '', enemy: true, shots: 0, t0: 0,
     eye: new Vector3(), from: new Float64Array(8), to: new Float64Array(8) };
   remotes.push(r);
   return r;
@@ -48,12 +48,11 @@ function removeAt(i) {
 // Adds, removes, recolours and marks enemies to match the room's player list.
 export function syncRemotes(room) {
   for (let i = remotes.length - 1; i >= 0; i--) if (!room.players.some(p => p.id === remotes[i].id)) removeAt(i);
-  const myTeam = room.players.find(p => p.id === room.myId)?.team;
   for (const p of room.players) {
     if (p.id === room.myId) continue;
     const r = remotes.find(r => r.id === p.id) || addRemote(p.id);
     r.mat.color.setHex(room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
-    r.enemy = room.mode === 'ffa' || p.team !== myTeam;
+    r.enemy = room.mode === 'ffa' || p.team !== room.team;
     if (r.name !== p.name) setLabel(r, p.name);
   }
 }

@@ -1,12 +1,14 @@
 import { DurableObject } from 'cloudflare:workers';
+import { RULES, GUNS, healed, baseAt, outside } from '../src/rules.js';
 
 const MAX_PLAYERS = 12;
 const TICK_MS = 50; // 20 snapshots a second
 const SILENT_MS = 65000; // clients send a keepalive every 30 s; silence means the connection died without closing
+const IDLE_MS = 60000; // a minute of a match without moving, turning or firing gets you kicked
+const LAG_MS = 250; // the network bunches shots up, so one may arrive this much sooner than its gun could fire it
 const MATCH_MS = 5 * 60 * 1000;
 const GOAL = { ffa: 20, tdm: 30 }; // kills to win: one player's in FFA, a team's in TDM
 const TEAMS = ['Blue', 'Red'];
-const MAX_DAMAGE = 200; // more than any one shot can do (8 shotgun pellets to the head: 156)
 
 // Routes wss://…/room/CODE to that room's Durable Object.
 export default {
@@ -25,8 +27,10 @@ function pickTeam(pc, list) {
   return d > 0 ? 1 : d < 0 ? 0 : Math.round(Math.random());
 }
 
-// One room: relays positions and hits, and owns the host, mode, phase, teams, scores and match clock.
+// One room: relays positions, and owns the host, mode, phase, teams, health, scores and match clock.
 // players[0] is the host. Phases: lobby → play → over → play (host restarts) …
+// Each device moves its own player and says what its shots hit; the server checks every shot against the gun
+// table, deals the damage and decides who dies.
 export class Room extends DurableObject {
   players = [];
   mode = 'ffa';
@@ -37,6 +41,7 @@ export class Room extends DurableObject {
   teams = [0, 0]; // team kills, TDM
   ends = 0; // when the match clock runs out
   win = ''; // the result, shown after a match
+  gone = new Map(); // token → { k, d } of players who left this match, given back if they rejoin
 
   fetch(req) {
     const q = new URL(req.url).searchParams;
@@ -50,13 +55,23 @@ export class Room extends DurableObject {
   }
 
   add(ws, q) {
-    if (!this.players.length) {
+    const now = Date.now(), token = q.get('token') || String(Math.random());
+    if (q.has('create')) {
       this.mode = 'ffa';
       this.phase = 'lobby';
-      this.timer = setInterval(() => this.tick(), TICK_MS);
+      this.gone.clear();
     }
+    this.timer ||= setInterval(() => this.tick(), TICK_MS);
+    // The same tab again, e.g. reloaded after its connection dropped: the old socket may still look open.
+    const twin = this.players.find(p => p.token === token);
+    if (twin) this.drop(twin, 4011, 'You joined again elsewhere');
     const pc = q.get('pc') === '1';
-    const pl = { id: this.nextId++, name: (q.get('name') || 'Player').slice(0, 12), pc, team: pickTeam(pc, this.players), k: 0, d: 0, p: null, ws, seen: Date.now() };
+    const pl = {
+      id: this.nextId++, token, name: (q.get('name') || 'Player').slice(0, 12), pc, team: pickTeam(pc, this.players),
+      k: 0, d: 0, ...this.gone.get(token), p: null, ws, seen: now, active: now,
+    };
+    this.gone.delete(token);
+    this.spawn(pl, now);
     this.players.push(pl);
     ws.send(JSON.stringify({ t: 'welcome', id: pl.id }));
     ws.addEventListener('message', e => this.onMessage(pl, e.data));
@@ -65,57 +80,120 @@ export class Room extends DurableObject {
     this.dirty = true; // the newcomer needs everyone's position
   }
 
+  // A player left or was dropped: keep their score in case they rejoin, and even out the teams.
   remove(pl) {
     const i = this.players.indexOf(pl);
     if (i < 0) return;
     this.players.splice(i, 1);
+    this.gone.set(pl.token, { k: pl.k, d: pl.d });
+    this.rebalance(Date.now());
     if (this.players.length) this.sendRoom();
-    else clearInterval(this.timer); // an empty room must not keep the object awake
+  }
+
+  // Closes a player's socket and removes them at once: a dead connection may never fire its close event.
+  drop(pl, code, reason) {
+    try { pl.ws.close(code, reason); } catch {}
+    this.remove(pl);
   }
 
   onMessage(pl, data) {
-    pl.seen = Date.now();
+    const now = Date.now();
+    pl.seen = now;
     let m;
     try { m = JSON.parse(data); } catch { return; }
-    if (m.t === 'p') {
-      if (Array.isArray(m.p) && m.p.length === 8 && m.p.every(Number.isFinite)) { pl.p = m.p; this.dirty = true; }
-    } else if (this.phase === 'play') {
-      if (m.t === 'hit') this.hit(pl, m);
-      else if (m.t === 'die') this.die(pl, m);
-    } else if (pl !== this.players[0]) {
+    if (this.phase === 'play' && (m.t === 'p' || m.t === 'f')) {
+      pl.active = now;
+      if (m.t === 'p') this.move(pl, m.p, now);
+      else this.fire(pl, m, now);
+    } else if (pl === this.players[0] && this.phase !== 'play') {
       // outside a match, only the host changes the room
-    } else if (m.t === 'mode' && (m.mode === 'ffa' || m.mode === 'tdm')) {
-      this.mode = m.mode;
-      this.sendRoom();
-    } else if (m.t === 'start') {
-      this.start();
+      if (m.t === 'mode' && (m.mode === 'ffa' || m.mode === 'tdm')) {
+        this.mode = m.mode;
+        this.sendRoom();
+      } else if (m.t === 'start') this.start(now);
     }
   }
 
-  // The shooter's device decided it hit player v: pass that on, unless v is a teammate or the damage is impossible.
-  hit(pl, { v, d, g }) {
-    const victim = this.players.find(p => p.id === v);
-    if (victim && victim !== pl && typeof d === 'number' && d > 0 && d <= MAX_DAMAGE && (this.mode === 'ffa' || victim.team !== pl.team))
-      sendTo(victim, JSON.stringify({ t: 'hit', by: pl.id, d, g: String(g).slice(0, 8) }));
+  // A new position. The dead stay hidden until their respawn time is up; leaving the map counts as a death.
+  move(pl, p, now) {
+    if (!Array.isArray(p) || p.length !== 8 || !p.every(Number.isFinite)) return;
+    if (pl.dead) {
+      if (now - pl.dead < RULES.respawn * 1000) return;
+      this.spawn(pl, now);
+    }
+    pl.p = p;
+    this.dirty = true;
+    if (outside(p[0], p[1], p[2])) this.kill(pl, null, 'out');
   }
 
-  // The victim's device reports its death: score it, tell everyone, and end the match at the goal.
-  die(pl, { by, g }) {
-    const killer = this.players.find(p => p.id === by && p !== pl);
-    pl.d++;
-    pl.p = null; // left out of snapshots until it respawns and moves
+  // Alive with full health, full magazines and the spawn shield.
+  spawn(pl, now) {
+    Object.assign(pl, { hp: RULES.hp, hurt: 0, dead: 0, shield: now + RULES.spawnShield * 1000, next: 0, mags: {} });
+  }
+
+  // One shot of gun g. h says what each pellet hit, as [player id, 1 for a headshot or 0] pairs in one flat list.
+  // If the gun could fire it, each pellet deals the gun's damage × headshot × past range, with the range measured
+  // here between the two players' positions.
+  fire(pl, { g, h }, now) {
+    const gun = Object.hasOwn(GUNS, g) && GUNS[g];
+    if (!gun || !Array.isArray(h) || pl.dead || !this.canFire(pl, g, gun, now)) return;
+    pl.shield = 0; // firing ends your own spawn shield
+    const dealt = new Map();
+    for (let i = 0; i < Math.min(h.length, 2 * (gun.pellets || 1)); i += 2) {
+      const v = this.players.find(p => p.id === h[i]);
+      if (!this.canHurt(pl, v, now)) continue;
+      const far = Math.hypot(v.p[0] - pl.p[0], v.p[1] - pl.p[1], v.p[2] - pl.p[2]) > gun.range;
+      dealt.set(v, (dealt.get(v) || 0) + gun.dmg * (h[i + 1] ? RULES.headshot : 1) * (far ? RULES.pastRange : 1));
+    }
+    for (const [v, d] of dealt) {
+      v.hp = healed(v.hp, v.hurt, now) - d;
+      v.hurt = now;
+      if (v.hp > 0) sendTo(v, JSON.stringify({ t: 'hit', hp: v.hp }));
+      else this.kill(v, pl, g);
+    }
+  }
+
+  // Could the gun fire now? If so, uses up a round. Shots can't come faster than the gun's rate (one clock for
+  // both guns, as on the device) or from an empty magazine: an empty gun reloads by itself, as on the device.
+  canFire(pl, g, gun, now) {
+    const mag = (pl.mags[g] ??= { left: gun.mag, reloaded: 0 });
+    if (pl.next > now + LAG_MS || mag.reloaded > now + LAG_MS) return false;
+    pl.next = Math.max(pl.next, now) + 1000 / gun.rps;
+    if (--mag.left === 0) {
+      mag.left = gun.mag;
+      mag.reloaded = now + gun.reload * 1000;
+    }
+    return true;
+  }
+
+  // Damage needs a living, unshielded enemy, both players' positions, and in TDM neither player in a base.
+  canHurt(pl, v, now) {
+    return v && v !== pl && !v.dead && v.p && pl.p && now >= v.shield &&
+      (this.mode === 'ffa' || (v.team !== pl.team && baseAt(pl.p[0]) < 0 && baseAt(v.p[0]) < 0));
+  }
+
+  // Scores a death (killer is null for leaving the map), tells everyone, and ends the match at the goal.
+  kill(v, killer, g) {
+    v.dead = Date.now();
+    v.d++;
+    v.p = null; // left out of snapshots until it respawns
     if (killer) { killer.k++; this.teams[killer.team]++; }
-    this.broadcast({ t: 'kill', k: killer ? killer.id : 0, v: pl.id, g: String(g).slice(0, 8) });
+    this.broadcast({ t: 'kill', k: killer ? killer.id : 0, v: v.id, g });
     if (killer && (this.mode === 'tdm' ? this.teams[killer.team] : killer.k) >= GOAL[this.mode]) this.end();
     else this.sendRoom();
   }
 
-  start() {
-    for (const p of this.players) p.k = p.d = 0;
+  start(now) {
+    for (const p of this.players) {
+      p.k = p.d = 0;
+      p.active = now;
+      this.spawn(p, now);
+    }
+    this.gone.clear();
     this.teams = [0, 0];
     this.balance();
     this.phase = 'play';
-    this.ends = Date.now() + MATCH_MS;
+    this.ends = now + MATCH_MS;
     this.sendRoom();
   }
 
@@ -138,12 +216,28 @@ export class Room extends DurableObject {
     }
   }
 
+  // TDM: when someone leaves and a team is two bigger, its newest player (a PC if that team has more PCs) moves
+  // to the other team and respawns there.
+  rebalance(now) {
+    if (this.mode !== 'tdm' || this.phase !== 'play') return;
+    const of = t => this.players.filter(p => p.team === t);
+    const [big, small] = [of(0), of(1)].sort((a, b) => b.length - a.length);
+    if (big.length - small.length < 2) return;
+    const pc = big.filter(p => p.pc).length > small.filter(p => p.pc).length;
+    const p = big.findLast(p => p.pc === pc) ?? big.at(-1);
+    p.team = 1 - p.team;
+    this.spawn(p, now);
+  }
+
   tick() {
     const now = Date.now();
-    for (const pl of this.players.filter(p => now - p.seen > SILENT_MS)) {
-      try { pl.ws.close(4008, 'Timed out'); } catch {}
-      this.remove(pl);
+    if (!this.players.length) { // an empty room must not keep the object awake
+      clearInterval(this.timer);
+      this.timer = 0;
+      return;
     }
+    for (const pl of this.players.filter(p => now - p.seen > SILENT_MS)) this.drop(pl, 4008, 'Timed out');
+    if (this.phase === 'play') for (const pl of this.players.filter(p => now - p.active > IDLE_MS)) this.drop(pl, 4010, 'Kicked for being idle');
     if (this.phase === 'play' && now >= this.ends && this.players.length) this.end();
     if (!this.dirty) return;
     this.dirty = false;
