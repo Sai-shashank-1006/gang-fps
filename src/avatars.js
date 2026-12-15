@@ -1,22 +1,23 @@
 import { CapsuleGeometry, BoxGeometry, Mesh, MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3 } from 'three';
 
-// Other players: a coloured capsule with a visor that shows their aim and a name tag,
+// Other players: a capsule with a visor that shows their aim and a name tag,
 // interpolated from where it is drawn to the newest network position over INTERP_MS.
 const INTERP_MS = 100;
+const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
+const TEAM_COLORS = [0x2f6fff, 0xff4040];
 const bodyGeo = new CapsuleGeometry(0.35, 1.1, 4, 12);
 const visorGeo = new BoxGeometry(0.42, 0.12, 0.12);
 const visorMat = new MeshLambertMaterial({ color: 0x111111 });
-const remotes = [];
-const nums = [0, 0, 0, 0, 0];
+export const remotes = [];
 let scene;
 
 export function initAvatars(s) {
   scene = s;
 }
 
-export function addRemote(player) {
+function addRemote(id) {
   const group = new Group(); // origin = the player's eye (top of the capsule's straight part)
-  const body = new Mesh(bodyGeo, new MeshLambertMaterial({ color: player.getProfile().color.hex }));
+  const body = new Mesh(bodyGeo, new MeshLambertMaterial());
   body.position.y = -0.55;
   const head = new Group();
   const visor = new Mesh(visorGeo, visorMat);
@@ -25,20 +26,47 @@ export function addRemote(player) {
   group.add(body, head);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  remotes.push({
-    id: player.id, player, group, head, body, label: null, name: '', last: '', t0: 0,
-    from: new Vector3(), to: new Vector3(), yaw0: 0, yaw1: 0, pitch0: 0, pitch1: 0,
-  });
+  const r = { id, group, head, body, label: null, name: '', t0: 0, from: new Vector3(), to: new Vector3(), yaw0: 0, yaw1: 0, pitch0: 0, pitch1: 0 };
+  remotes.push(r);
+  return r;
 }
 
-export function removeRemote(id) {
-  const i = remotes.findIndex(r => r.id === id);
-  if (i < 0) return;
+function removeAt(i) {
   const r = remotes[i];
   scene.remove(r.group);
   r.body.material.dispose();
   disposeLabel(r);
   remotes.splice(i, 1);
+}
+
+// Adds, removes and recolours avatars to match the room's player list.
+export function syncRemotes(room) {
+  for (let i = remotes.length - 1; i >= 0; i--) if (!room.players.some(p => p.id === remotes[i].id)) removeAt(i);
+  for (const p of room.players) {
+    if (p.id === room.myId) continue;
+    const r = remotes.find(r => r.id === p.id) || addRemote(p.id);
+    r.body.material.color.setHex(room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
+    if (r.name !== p.name) setLabel(r, p.name);
+  }
+}
+
+// A new network position [x, y, z, yaw, pitch]: slide toward it from where the avatar is drawn now.
+export function setRemote(id, a, now) {
+  const r = remotes.find(r => r.id === id);
+  if (!r) return;
+  r.from.copy(r.group.position);
+  r.yaw0 = r.group.rotation.y;
+  r.pitch0 = r.head.rotation.x;
+  r.to.set(a[0], a[1], a[2]);
+  r.yaw1 = a[3];
+  r.pitch1 = a[4];
+  if (!r.group.visible) {
+    r.from.copy(r.to);
+    r.yaw0 = r.yaw1;
+    r.pitch0 = r.pitch1;
+    r.group.visible = true;
+  }
+  r.t0 = now;
 }
 
 function disposeLabel(r) {
@@ -68,44 +96,12 @@ function setLabel(r, name) {
   r.name = name;
 }
 
-// Reads "x,y,z,yaw,pitch" into out without allocating.
-function parseNums(s, out) {
-  let n = 0, v = 0, sign = 1, div = 0;
-  for (let i = 0; i <= s.length; i++) {
-    const c = i < s.length ? s.charCodeAt(i) : 44; // the end acts as a comma
-    if (c === 44) { out[n++] = sign * v / (div || 1); v = 0; sign = 1; div = 0; }
-    else if (c === 45) sign = -1;
-    else if (c === 46) div = 1;
-    else { v = v * 10 + c - 48; div *= 10; }
-  }
-}
-
 export function updateRemotes(now) {
   for (let i = 0; i < remotes.length; i++) {
     const r = remotes[i];
-    const p = r.player.getState('p'); // a string, so Playroom returns it without copying
-    if (p && p !== r.last) {
-      r.last = p;
-      parseNums(p, nums);
-      r.from.copy(r.group.position);
-      r.yaw0 = r.group.rotation.y;
-      r.pitch0 = r.head.rotation.x;
-      r.to.set(nums[0], nums[1], nums[2]);
-      r.yaw1 = nums[3];
-      r.pitch1 = nums[4];
-      if (!r.group.visible) {
-        r.from.copy(r.to);
-        r.yaw0 = r.yaw1;
-        r.pitch0 = r.pitch1;
-        r.group.visible = true;
-      }
-      r.t0 = now;
-    }
     const k = Math.min(1, (now - r.t0) / INTERP_MS);
     r.group.position.lerpVectors(r.from, r.to, k);
     r.group.rotation.y = r.yaw0 + (r.yaw1 - r.yaw0) * k;
     r.head.rotation.x = r.pitch0 + (r.pitch1 - r.pitch0) * k;
-    const name = r.player.getState('name');
-    if (name && name !== r.name) setLabel(r, name);
   }
 }
