@@ -27,7 +27,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build
+      # The game connects to the room server (the Cloudflare Worker) at this wss:// address.
+      - run: |
+          test -n "$VITE_SERVER" || { echo "::error::Add the repository variable SERVER_URL = wss://gang-fps.<your-subdomain>.workers.dev"; exit 1; }
+          npm run build
+        env:
+          VITE_SERVER: ${{ vars.SERVER_URL }}
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

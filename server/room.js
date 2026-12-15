@@ -78,7 +78,7 @@ export class Room extends DurableObject {
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (m.t === 'p') {
-      if (Array.isArray(m.p) && m.p.length === 6 && m.p.every(Number.isFinite)) { pl.p = m.p; this.dirty = true; }
+      if (Array.isArray(m.p) && m.p.length === 8 && m.p.every(Number.isFinite)) { pl.p = m.p; this.dirty = true; }
     } else if (this.phase === 'play') {
       if (m.t === 'hit') this.hit(pl, m);
       else if (m.t === 'die') this.die(pl, m);

@@ -1,5 +1,5 @@
 {
-  "name": "arena-fps",
+  "name": "gang-fps",
   "main": "server/room.js",
   "compatibility_date": "2026-12-01",
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },

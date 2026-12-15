@@ -1,12 +1,12 @@
 export const isTouch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', isTouch);
 
-// x = strafe, y = forward, both in [-1, 1]; yaw/pitch in radians.
-export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false };
+// x = strafe, y = forward, both in [-1, 1]; yaw/pitch in radians; lean -1 left, 0, 1 right.
+export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, sprint: false, crouch: false, lean: 0 };
 
 const MOUSE_SENS = 0.0022;
 const TOUCH_SENS = 0.005;
-const JOY_RADIUS = 55;
+const JOY_RADIUS = 55, JOY_SPRINT = 0.95; // px; share of the radius that counts as the edge
 
 function look(dx, dy, sens) {
   input.yaw -= dx * sens;
@@ -25,7 +25,8 @@ export function showPlayPrompt() {
 }
 document.addEventListener('pointerlockchange', showPlayPrompt);
 
-// PC: WASD + space, pointer-lock mouse look, left button fires.
+// PC: WASD, space jumps, Shift sprints, hold C to crouch (never Ctrl: Ctrl+W closes the tab), hold Q/E to lean,
+// pointer-lock mouse look, left button fires.
 let keys = {};
 function onKey(e) {
   if (e.target.tagName === 'INPUT') return;
@@ -33,18 +34,32 @@ function onKey(e) {
   input.x = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   input.y = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   input.jump = !!keys.Space;
+  input.sprint = !!(keys.ShiftLeft || keys.ShiftRight);
+  input.crouch = !!keys.KeyC;
+  input.lean = (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0);
 }
 addEventListener('keydown', onKey);
 addEventListener('keyup', onKey);
-addEventListener('blur', () => { keys = {}; input.x = input.y = 0; input.jump = input.fire = false; });
+addEventListener('blur', () => { keys = {}; input.x = input.y = input.lean = 0; input.jump = input.fire = input.sprint = input.crouch = false; });
 document.addEventListener('mousemove', e => {
   if (document.pointerLockElement) look(e.movementX, e.movementY, MOUSE_SENS);
 });
 document.addEventListener('mousedown', e => { if (e.button === 0 && document.pointerLockElement) input.fire = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) input.fire = false; });
 
-// Phone: left 40% is a floating joystick, the rest is drag-to-look. Each finger is tracked by pointerId.
-// Buttons with data-hold set that input flag while pressed; FIRE also looks, so one thumb can shoot and aim.
+// Phone crouch and lean buttons are toggles that light up while on. Respawning turns them off.
+const crouchBtn = document.getElementById('crouch'), leanBtns = document.querySelectorAll('[data-lean]');
+function setToggles(crouch, lean) {
+  input.crouch = crouch;
+  input.lean = lean;
+  crouchBtn.classList.toggle('on', crouch);
+  for (const b of leanBtns) b.classList.toggle('on', +b.dataset.lean === lean);
+}
+export const resetToggles = () => setToggles(false, 0);
+
+// Phone: left 40% is a floating joystick (pushed to the edge it sprints), the rest is drag-to-look.
+// Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed;
+// FIRE also looks, so one thumb can shoot and aim.
 if (isTouch) {
   const pad = document.getElementById('touch');
   const joy = document.getElementById('joy');
@@ -55,7 +70,9 @@ if (isTouch) {
   document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch-zoom
 
   pad.addEventListener('pointerdown', e => {
-    const flag = e.target.dataset.hold;
+    const lean = +e.target.dataset.lean, flag = e.target.dataset.hold;
+    if (lean) return setToggles(input.crouch, input.lean === lean ? 0 : lean);
+    if (e.target === crouchBtn) return setToggles(!input.crouch, input.lean);
     if (flag) {
       held[e.pointerId] = flag;
       input[flag] = true;
@@ -76,6 +93,7 @@ if (isTouch) {
     if (e.pointerId === joyId) {
       let dx = e.clientX - ox, dy = e.clientY - oy;
       const len = Math.hypot(dx, dy);
+      input.sprint = len >= JOY_RADIUS * JOY_SPRINT;
       if (len > JOY_RADIUS) { dx *= JOY_RADIUS / len; dy *= JOY_RADIUS / len; }
       input.x = dx / JOY_RADIUS;
       input.y = -dy / JOY_RADIUS;
@@ -87,7 +105,7 @@ if (isTouch) {
   });
 
   const end = e => {
-    if (e.pointerId === joyId) { joyId = null; input.x = input.y = 0; joy.hidden = true; }
+    if (e.pointerId === joyId) { joyId = null; input.x = input.y = 0; input.sprint = false; joy.hidden = true; }
     if (e.pointerId === lookId) lookId = null;
     if (held[e.pointerId]) { input[held[e.pointerId]] = false; delete held[e.pointerId]; }
   };

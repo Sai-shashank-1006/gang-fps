@@ -1,6 +1,6 @@
 import { Ray, Vector3 } from 'three';
 import { input } from './input.js';
-import { collider } from './player.js';
+import { eye } from './player.js';
 import { octree } from './world.js';
 import { remotes } from './avatars.js';
 import { send } from './net.js';
@@ -34,9 +34,9 @@ let slot = 0, nextShot = 0, reloadEnd = 0;
 export const heldGun = () => GUNS[loadout[slot]];
 
 const DEG = Math.PI / 180;
-const RADIUS_SQ = 0.35 ** 2, HEAD = 0.1; // capsule radius; a hit above eye height - HEAD is a headshot
+const RADIUS_SQ = 0.35 ** 2, HEAD_SQ = 0.1 ** 2; // hitbox radius; hits within 0.1 m of the eye, or above it, are headshots
 const ASSIST_CONE = 0.1, ASSIST_PULL = 2.5; // radians off the crosshair; share of that gap closed per second
-const ray = new Ray(), onRay = new Vector3(), onSeg = new Vector3(), feet = new Vector3();
+const ray = new Ray(), onRay = new Vector3(), onSeg = new Vector3();
 const muzzle = new Vector3(), end = new Vector3(), toEnemy = new Vector3();
 const hit = { r: null, dist: 0, head: false };
 const gunBox = document.getElementById('gun');
@@ -83,9 +83,9 @@ export function fireGun(now, trigger) {
 // One shot of any gun: `pellets` rays (default 1), each doing dmg × headshot × past-range to the enemy it hits.
 function shoot(g, now) {
   const yaw = input.yaw, pitch = input.pitch;
-  muzzle.set(Math.cos(yaw) * 0.2, -0.15, -Math.sin(yaw) * 0.2).add(collider.end); // right of and below the eye
+  muzzle.set(Math.cos(yaw) * 0.2, -0.15, -Math.sin(yaw) * 0.2).add(eye); // right of and below the eye
   for (let i = 0; i < (g.pellets || 1); i++) {
-    aim(collider.end, yaw, pitch, g.spread || 0);
+    aim(eye, yaw, pitch, g.spread || 0);
     const t = target(Infinity);
     if (t) t.r.dmg += g.dmg * (t.head ? RULES.headshot : 1) * (t.dist > g.range ? RULES.pastRange : 1);
     tracer(muzzle, ray.at(t ? t.dist : wallDist(), end), now);
@@ -100,7 +100,7 @@ function shoot(g, now) {
 
 // Someone else fired: a tracer from their eye along their aim to the first wall.
 export function remoteShot(r, now) {
-  aim(r.group.position, r.yaw1, r.pitch1, 0);
+  aim(r.eye, r.to[3], r.to[4], 0);
   tracer(ray.origin, ray.at(wallDist(), end), now);
 }
 
@@ -111,14 +111,13 @@ export function phoneAim(dt) {
   let best = ASSIST_CONE, yawGap = 0, pitchGap = 0;
   for (const r of remotes) {
     if (!r.enemy || !r.group.visible) continue;
-    toEnemy.subVectors(r.group.position, collider.end);
-    toEnemy.y -= 0.5; // their chest
+    toEnemy.lerpVectors(r.group.position, r.eye, 0.6).sub(eye); // their chest
     const dist = toEnemy.length();
     if (dist > RULES.aimAssistRange) continue;
     const dy = wrapAngle(Math.atan2(-toEnemy.x, -toEnemy.z) - input.yaw), dp = Math.asin(toEnemy.y / dist) - input.pitch;
     const gap = Math.hypot(dy, dp);
     if (gap >= best) continue;
-    ray.origin.copy(collider.end);
+    ray.origin.copy(eye);
     ray.direction.copy(toEnemy).divideScalar(dist);
     if (wallDist() < dist) continue;
     best = gap; yawGap = dy; pitchGap = dp;
@@ -126,7 +125,7 @@ export function phoneAim(dt) {
   const k = Math.min(1, ASSIST_PULL * dt);
   input.yaw += yawGap * k;
   input.pitch += pitchGap * k;
-  aim(collider.end, input.yaw, input.pitch, 0);
+  aim(eye, input.yaw, input.pitch, 0);
   return !!target(RULES.aimAssistRange);
 }
 
@@ -139,17 +138,16 @@ function aim(origin, yaw, pitch, spread) {
   ray.direction.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 }
 
-// The nearest enemy capsule on `ray` within maxDist that no wall hides, or null.
+// The nearest enemy hitbox on `ray` within maxDist that no wall hides, or null. A hitbox is a capsule from the
+// bottom ball to the eye, so it shrinks when they crouch and tilts when they lean.
 function target(maxDist) {
   hit.r = null;
   hit.dist = maxDist;
   for (const r of remotes) {
     if (!r.enemy || !r.group.visible) continue;
-    const eye = r.group.position;
-    feet.set(eye.x, eye.y - 1.1, eye.z);
-    if (ray.distanceSqToSegment(feet, eye, onRay, onSeg) > RADIUS_SQ) continue;
+    if (ray.distanceSqToSegment(r.group.position, r.eye, onRay, onSeg) > RADIUS_SQ) continue;
     const d = onRay.distanceTo(ray.origin);
-    if (d < hit.dist) { hit.r = r; hit.dist = d; hit.head = onSeg.y > eye.y - HEAD; }
+    if (d < hit.dist) { hit.r = r; hit.dist = d; hit.head = onSeg.distanceToSquared(r.eye) < HEAD_SQ; }
   }
   return hit.r && wallDist() > hit.dist ? hit : null;
 }

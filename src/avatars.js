@@ -1,11 +1,14 @@
-import { CapsuleGeometry, BoxGeometry, Mesh, MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3 } from 'three';
+import { SphereGeometry, CylinderGeometry, BoxGeometry, Mesh, MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3 } from 'three';
 
-// Other players: a capsule with a visor that shows their aim and a name tag,
-// interpolated from where it is drawn to the newest network position over INTERP_MS.
+// Other players: a capsule (two balls and a tube) that crouches and leans as theirs does, a visor that shows
+// their aim and a name tag. Network state: [x, y, z, yaw, pitch, shots, len, lean], where x, y, z is the
+// bottom ball's centre and len / lean place the top ball (their eye). Drawn state slides from where it is
+// drawn to the newest network state over INTERP_MS.
 const INTERP_MS = 100;
 const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
 const TEAM_COLORS = [0x2f6fff, 0xff4040];
-const bodyGeo = new CapsuleGeometry(0.35, 1.1, 4, 12);
+const ballGeo = new SphereGeometry(0.35, 12, 8);
+const tubeGeo = new CylinderGeometry(0.35, 0.35, 1, 12, 1, true);
 const visorGeo = new BoxGeometry(0.42, 0.12, 0.12);
 const visorMat = new MeshLambertMaterial({ color: 0x111111 });
 export const remotes = [];
@@ -16,17 +19,20 @@ export function initAvatars(s) {
 }
 
 function addRemote(id) {
-  const group = new Group(); // origin = the player's eye (top of the capsule's straight part)
-  const body = new Mesh(bodyGeo, new MeshLambertMaterial());
-  body.position.y = -0.55;
-  const head = new Group();
+  const mat = new MeshLambertMaterial();
+  const group = new Group(); // at the bottom ball, turned to their yaw
+  const tilt = new Group(); // leans around the bottom ball
+  const tube = new Mesh(tubeGeo, mat);
+  const head = new Group(); // top ball and visor, pitched to their aim
   const visor = new Mesh(visorGeo, visorMat);
   visor.position.z = -0.3;
-  head.add(visor);
-  group.add(body, head);
+  head.add(new Mesh(ballGeo, mat), visor);
+  tilt.add(new Mesh(ballGeo, mat), tube, head);
+  group.add(tilt);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, head, body, label: null, name: '', enemy: true, shots: 0, dmg: 0, t0: 0, from: new Vector3(), to: new Vector3(), yaw0: 0, yaw1: 0, pitch0: 0, pitch1: 0 };
+  const r = { id, group, tilt, tube, head, mat, label: null, name: '', enemy: true, shots: 0, dmg: 0, t0: 0,
+    eye: new Vector3(), from: new Float64Array(8), to: new Float64Array(8) };
   remotes.push(r);
   return r;
 }
@@ -34,7 +40,7 @@ function addRemote(id) {
 function removeAt(i) {
   const r = remotes[i];
   scene.remove(r.group);
-  r.body.material.dispose();
+  r.mat.dispose();
   disposeLabel(r);
   remotes.splice(i, 1);
 }
@@ -46,7 +52,7 @@ export function syncRemotes(room) {
   for (const p of room.players) {
     if (p.id === room.myId) continue;
     const r = remotes.find(r => r.id === p.id) || addRemote(p.id);
-    r.body.material.color.setHex(room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
+    r.mat.color.setHex(room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
     r.enemy = room.mode === 'ffa' || p.team !== myTeam;
     if (r.name !== p.name) setLabel(r, p.name);
   }
@@ -58,28 +64,25 @@ export function hideRemote(id) {
   if (r) r.group.visible = false;
 }
 
-// A new network position [x, y, z, yaw, pitch, shots]: slide toward it from where the avatar is drawn now.
+// A new network state: slide toward it from where the avatar is drawn now (or start there if it was hidden).
 // Returns the avatar if its shot count went up, so the caller can draw the shot.
 export function setRemote(id, a, now) {
   const r = remotes.find(r => r.id === id);
   if (!r) return null;
-  const fired = r.group.visible && a[5] !== r.shots;
-  r.shots = a[5];
-  r.from.copy(r.group.position);
-  r.yaw0 = r.group.rotation.y;
-  r.pitch0 = r.head.rotation.x;
-  r.to.set(a[0], a[1], a[2]);
-  r.yaw1 = a[3];
-  r.pitch1 = a[4];
-  if (!r.group.visible) {
-    r.from.copy(r.to);
-    r.yaw0 = r.yaw1;
-    r.pitch0 = r.pitch1;
-    r.group.visible = true;
+  const shown = r.group.visible, fired = shown && a[5] !== r.shots;
+  const k = progress(r, now);
+  for (let i = 0; i < 8; i++) {
+    r.from[i] = shown ? at(r, i, k) : a[i];
+    r.to[i] = a[i];
   }
+  r.shots = a[5];
   r.t0 = now;
+  r.group.visible = true;
   return fired ? r : null;
 }
+
+const progress = (r, now) => Math.min(1, (now - r.t0) / INTERP_MS);
+const at = (r, i, k) => r.from[i] + (r.to[i] - r.from[i]) * k;
 
 function disposeLabel(r) {
   if (!r.label) return;
@@ -103,17 +106,24 @@ function setLabel(r, name) {
   g.fillText(name, 128, 46, 248);
   r.label = new Sprite(new SpriteMaterial({ map: new CanvasTexture(canvas) }));
   r.label.scale.set(1.6, 0.4, 1);
-  r.label.position.y = 0.75;
   r.group.add(r.label);
   r.name = name;
 }
 
+// Every frame: place each avatar, and its eye (the top of its hitbox, for shots and aim assist).
 export function updateRemotes(now) {
   for (let i = 0; i < remotes.length; i++) {
-    const r = remotes[i];
-    const k = Math.min(1, (now - r.t0) / INTERP_MS);
-    r.group.position.lerpVectors(r.from, r.to, k);
-    r.group.rotation.y = r.yaw0 + (r.yaw1 - r.yaw0) * k;
-    r.head.rotation.x = r.pitch0 + (r.pitch1 - r.pitch0) * k;
+    const r = remotes[i], k = progress(r, now);
+    const yaw = at(r, 3, k), len = at(r, 6, k), lean = at(r, 7, k), reach = Math.hypot(len, lean);
+    r.group.position.set(at(r, 0, k), at(r, 1, k), at(r, 2, k));
+    r.group.rotation.y = yaw;
+    r.tilt.rotation.z = -Math.atan2(lean, len);
+    r.tube.scale.y = reach;
+    r.tube.position.y = reach / 2;
+    r.head.position.y = reach;
+    r.head.rotation.x = at(r, 4, k);
+    r.label.position.y = len + 0.75;
+    r.label.visible = len > 0.75; // crouched or sliding, the name goes down too, or it would show over low cover
+    r.eye.set(Math.cos(yaw) * lean, len, -Math.sin(yaw) * lean).add(r.group.position);
   }
 }

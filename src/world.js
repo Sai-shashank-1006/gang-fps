@@ -2,13 +2,14 @@ import { BoxGeometry, Mesh, MeshLambertMaterial, Group, Vector3, GridHelper, Hem
 import { Octree } from 'three/addons/math/Octree.js';
 
 const WALL = 0x5b6475, TALL = 0x3f7cac, LOW = 0xe0a458;
+const LOW_H = 1.2; // low cover: hides a crouched player (1.1 m tall), a standing one (eye 1.45 m) shoots over it
 
 // One quarter of the arena as [x, z, width, depth, height, color]; spin() copies it to all four quarters.
 const QUARTER = [
   [20.5, 0, 1, 42, 4, WALL],
   [9, 4, 1, 6, 2.2, TALL],
-  [4, 11, 4, 1, 1, LOW],
-  [12, 12, 2.5, 2.5, 1.2, LOW],
+  [4, 11, 4, 1, LOW_H, LOW],
+  [12, 12, 2.5, 2.5, LOW_H, LOW],
   [16, 8, 2, 2, 2.5, TALL],
   [14, 17, 1, 3, 2.5, TALL],
 ];

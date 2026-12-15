@@ -2,7 +2,7 @@ import './style.css';
 import { WebGLRenderer, Scene, PerspectiveCamera } from 'three';
 import { input, isTouch, showPlayPrompt } from './input.js';
 import { buildWorld, SPAWNS } from './world.js';
-import { collider, placePlayer, stepPlayer } from './player.js';
+import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
 import { initAvatars, syncRemotes, setRemote, hideRemote, updateRemotes } from './avatars.js';
 import { room, on, sendPose, nameOf } from './net.js';
 import { startMenu, renderMenu } from './lobby.js';
@@ -68,14 +68,15 @@ renderer.setAnimationLoop(t => {
   if (phase === 'play') {
     if (alive) {
       for (let i = 0; i < STEPS; i++) stepPlayer(dt / STEPS, heldGun().moveSpeed || 1);
+      updatePose(dt);
       const autoFire = isTouch && phoneAim(dt);
       if (fireGun(t, input.fire || autoFire)) endShield();
     }
     updateLife(t, dt);
     setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);
   }
-  camera.position.copy(collider.end);
-  camera.rotation.set(input.pitch, input.yaw, 0);
+  camera.position.copy(eye);
+  camera.rotation.set(input.pitch, input.yaw, pose.roll);
   updateRemotes(t);
   updateTracers(t);
   renderer.render(scene, camera);
