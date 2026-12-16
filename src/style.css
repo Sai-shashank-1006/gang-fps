@@ -1,4 +1,4 @@
-html, body {
+﻿html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
@@ -86,7 +86,8 @@ input { user-select: text; -webkit-user-select: text; }
   box-shadow: 0 8px 0 #0b0910, inset 0 0 0 2px #e8243c55;
 }
 .panel h1, .panel h2 { margin: 0 0 4px; font: 34px Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 3px 3px 0 #0b0910; }
-#logo { width: min(420px, 82vw); max-height: 34vh; object-fit: contain; align-self: center; filter: drop-shadow(0 6px 0 #0b0910); }
+#start { width: min(440px, 92vw); }
+#logo { width: 100%; max-height: 34vh; object-fit: contain; align-self: center; filter: drop-shadow(0 6px 0 #0b0910); }
 .panel input, .panel button { font: inherit; padding: 10px 14px; border: 3px solid #0b0910; border-radius: 8px; }
 .panel input { background: #f3ead8; color: #16121c; font-weight: 700; }
 .panel input::placeholder { color: #16121c80; }
@@ -103,7 +104,7 @@ input { user-select: text; -webkit-user-select: text; }
 #go { background: #ffc21a; color: #16121c; text-shadow: none; font-size: 34px; }
 #modes button.on, #pick button.on, #loadout button.on, #teams button.on { background: #ffc21a; color: #16121c; text-shadow: none; outline: 3px solid #fff; }
 /* Doodles down both sides of the menu (from the SkullBonk sticker sheet); hidden where the screen is too narrow. */
-#doodles img { position: absolute; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
+#doodles img, .side { position: absolute; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
 .d-peek { left: 3vw; top: 4vh; height: 22vh; transform: rotate(-8deg); }
 .d-aim { left: 12vw; top: 42vh; height: 13vh; opacity: 0.85; }
 .d-sleep { left: 2vw; bottom: 3vh; height: 24vh; }
@@ -116,7 +117,13 @@ input { user-select: text; -webkit-user-select: text; }
 .d-think { left: 3vw; bottom: 4vh; height: 28vh; }
 .d-king { right: 5vw; top: 5vh; height: 36vh; }
 .d-dab { right: 2vw; bottom: 4vh; height: 30vh; }
-@media (max-aspect-ratio: 4/3) { #doodles { display: none; } }
+/* the settings screen's own set */
+.d-point { left: 3vw; top: 6vh; height: 34vh; }
+.d-xskull { left: 4vw; top: 46vh; height: 11vh; transform: rotate(-12deg); }
+.d-sad { left: 3vw; bottom: 4vh; height: 28vh; }
+.d-boxer { right: 3vw; top: 6vh; height: 38vh; }
+.d-xbones { right: 7vw; bottom: 8vh; height: 16vh; transform: rotate(8deg); }
+@media (max-aspect-ratio: 4/3) { #doodles, .side { display: none; } }
 /* Death screen: the body on the floor, its ghost bobbing above it */
 #dead img { position: absolute; left: 50%; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
 .d-dead { bottom: 3vh; height: 20vh; transform: translateX(-50%); }
@@ -145,7 +152,7 @@ input { user-select: text; -webkit-user-select: text; }
 }
 /* Pause and settings */
 #play, #settings { background: #120c1ecc; font-size: 18px; }
-#settings { z-index: 20; }
+#settings { z-index: 20; background: radial-gradient(circle at 50% 35%, #3b2a5c, #120c1e 75%); }
 #resume { background: #ffc21a; color: #16121c; text-shadow: none; font-size: 34px; }
 #leave { background: #e8243c; }
 #settings .panel { width: min(520px, 94vw); touch-action: pan-y; }
