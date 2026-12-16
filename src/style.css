@@ -100,6 +100,15 @@ input { user-select: text; -webkit-user-select: text; }
 #copy { background: #f3ead8; color: #16121c; text-shadow: none; }
 #go { background: #ffc21a; color: #16121c; text-shadow: none; font-size: 34px; }
 #modes button.on, #pick button.on, #loadout button.on, #teams button.on { background: #ffc21a; color: #16121c; text-shadow: none; outline: 3px solid #fff; }
+/* Doodles down both sides of the menu (from the SkullBonk sticker sheet); hidden where the screen is too narrow. */
+#doodles img { position: absolute; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
+.d-peek { left: 3vw; top: 4vh; height: 22vh; transform: rotate(-8deg); }
+.d-aim { left: 12vw; top: 42vh; height: 13vh; opacity: 0.85; }
+.d-sleep { left: 2vw; bottom: 3vh; height: 24vh; }
+.d-crown { right: 7vw; top: 5vh; height: 15vh; transform: rotate(12deg); }
+.d-run { right: 4vw; top: 30vh; height: 30vh; }
+.d-pile { right: 3vw; bottom: 3vh; height: 18vh; }
+@media (max-aspect-ratio: 4/3) { #doodles { display: none; } }
 .or { display: flex; align-items: center; gap: 10px; font: 20px Bangers, Impact, sans-serif; letter-spacing: 1px; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 2px solid #fff4; }
 .row { display: flex; gap: 10px; }
