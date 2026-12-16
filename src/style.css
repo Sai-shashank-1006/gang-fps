@@ -108,7 +108,18 @@ input { user-select: text; -webkit-user-select: text; }
 .d-crown { right: 7vw; top: 5vh; height: 15vh; transform: rotate(12deg); }
 .d-run { right: 4vw; top: 30vh; height: 30vh; }
 .d-pile { right: 3vw; bottom: 3vh; height: 18vh; }
+/* the room screen has its own set */
+#menu:has(#room:not([hidden])) .s, #menu:has(#start:not([hidden])) .r { display: none; }
+.d-cheer { left: 4vw; top: 5vh; height: 34vh; transform: rotate(-6deg); }
+.d-think { left: 3vw; bottom: 4vh; height: 28vh; }
+.d-king { right: 5vw; top: 5vh; height: 36vh; }
+.d-dab { right: 2vw; bottom: 4vh; height: 30vh; }
 @media (max-aspect-ratio: 4/3) { #doodles { display: none; } }
+/* Death screen: the body on the floor, its ghost bobbing above it */
+#dead img { position: absolute; left: 50%; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
+.d-dead { bottom: 3vh; height: 20vh; transform: translateX(-50%); }
+.d-ghost { bottom: 22vh; height: 13vh; margin-left: 6vh; animation: bob 1.6s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-3vh); } }
 .or { display: flex; align-items: center; gap: 10px; font: 20px Bangers, Impact, sans-serif; letter-spacing: 1px; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 2px solid #fff4; }
 .row { display: flex; gap: 10px; }
