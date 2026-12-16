@@ -4,14 +4,19 @@ import { input, resetToggles } from './input.js';
 import { octree } from './world.js';
 import { BASE_X } from './rules.js';
 
-// Movement as in three.js games_fps (velocity + damping, capsule pushed out of the octree), plus sprint,
-// crouch, slide and lean. The capsule is RADIUS thick; STAND / CROUCH is the gap between its two ball centres:
+// Movement: the ground speed heads straight for where the keys point (no damping, so no drift), the capsule is
+// pushed out of the octree as in three.js games_fps, plus sprint, crouch, slide and lean. The capsule is RADIUS thick; STAND / CROUCH is the gap between its two ball centres:
 // 1.8 m tall standing (eye 1.45 m), 1.1 m crouched (eye 0.75 m).
-const GRAVITY = 30, JUMP = 10, GROUND_ACCEL = 25, AIR_ACCEL = 8;
+const GRAVITY = 30, JUMP = 10;
+const WALK = 6.25;        // m/s on foot; sprint, crouch and the gun's moveSpeed scale it
+const ACCEL_TIME = 0.1;   // s from standing to full speed
+const STOP_TIME = 0.05;   // s from full speed to standing with no key held, or to turn round
+const AIR_ACCEL = 20;     // m/s² of steering in the air; with no key held it also bleeds off the old direction
+const LAND_KEEP = 0.5, LAND_AFTER = 0.2; // landing after LAND_AFTER s in the air keeps this share of the speed
 const RADIUS = 0.35, STAND = 1.1, CROUCH = 0.4;
 const STEPS = 5, MAX_SPEED = 15; // physics sub-steps a frame; m/s
 const SPRINT = 1.4; // speed while sprinting; crouching halves it
-const SLIDE_FROM = 5, SLIDE_SPEED = 11, SLIDE_TIME = 0.7, SLIDE_FRICTION = 1.5; // m/s needed, m/s, s, damping
+const SLIDE_FROM = 5, SLIDE_SPEED = 11, SLIDE_TIME = 0.8, SLIDE_FRICTION = 1.5; // m/s needed, m/s, s, damping
 const LEAN = 0.45, LEAN_ROLL = 0.15, WALL_GAP = 0.3; // eye shift (m), camera roll (rad), eye kept this far from walls
 const POSE_RATE = 7; // crouch and lean take 1/7 s
 
@@ -21,13 +26,14 @@ export const pose = { len: STAND, lean: 0, roll: 0 }; // sent to others, so they
 export const EYE = RADIUS + STAND; // standing eye height above the feet
 const vel = new Vector3(), move = new Vector3(), ray = new Ray();
 const headroom = new Capsule(new Vector3(), new Vector3(), RADIUS - 0.05); // thinner, so walls beside me don't count
-let onFloor = false, crouch = 0, lean = 0, slide = 0, wasCrouch = false;
+let airTime = 0, onFloor = false, crouch = 0, lean = 0, slide = 0, wasCrouch = false;
 
 // Puts the player's feet at pos, standing, facing the arena centre.
 export function placePlayer(pos) {
   collider.start.set(pos.x, pos.y + RADIUS, pos.z);
   collider.end.set(pos.x, pos.y + RADIUS + STAND, pos.z);
   vel.set(0, 0, 0);
+  airTime = 0;
   crouch = lean = slide = 0;
   resetToggles();
   input.yaw = Math.atan2(pos.x, pos.z);
@@ -54,16 +60,19 @@ function subStep(dt, speed) {
   let mx = input.x, my = input.y;
   const len = Math.hypot(mx, my);
   if (len > 1) { mx /= len; my /= len; }
-  speed *= (sprinting() ? SPRINT : 1) * (1 - crouch / 2);
-  const accel = slide ? 0 : dt * speed * (onFloor ? GROUND_ACCEL : AIR_ACCEL); // no steering mid-slide
+  speed *= WALK * (sprinting() ? SPRINT : 1) * (1 - crouch / 2);
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw);
-  vel.x += (c * mx - s * my) * accel;
-  vel.z += (-s * mx - c * my) * accel;
+  const tx = (c * mx - s * my) * speed, tz = (-s * mx - c * my) * speed; // the ground velocity the keys ask for
+  if (slide) { // no steering mid-slide, only friction
+    const f = Math.exp(-SLIDE_FRICTION * dt);
+    vel.x *= f;
+    vel.z *= f;
+  } else if (!onFloor) steer(tx, tz, AIR_ACCEL * dt);
+  else steer(tx, tz, speed * dt / ((tx || tz) && tx * vel.x + tz * vel.z >= 0 ? ACCEL_TIME : STOP_TIME));
   if (onFloor && input.jump) { vel.y = JUMP; slide = 0; }
-
-  let damping = Math.exp(-(slide ? SLIDE_FRICTION : 4) * dt) - 1;
-  if (!onFloor) { vel.y -= GRAVITY * dt; damping *= 0.1; }
-  vel.addScaledVector(vel, damping).clampLength(0, MAX_SPEED);
+  if (onFloor) vel.y = Math.max(0, vel.y);
+  else vel.y -= GRAVITY * dt;
+  vel.clampLength(0, MAX_SPEED);
   collider.translate(move.copy(vel).multiplyScalar(dt));
 
   const hit = octree.capsuleIntersect(collider);
@@ -73,6 +82,16 @@ function subStep(dt, speed) {
     if (!onFloor) vel.addScaledVector(hit.normal, -hit.normal.dot(vel));
     if (hit.depth >= 1e-10) collider.translate(hit.normal.multiplyScalar(hit.depth));
   }
+  if (onFloor && airTime > LAND_AFTER && !slide) { vel.x *= LAND_KEEP; vel.z *= LAND_KEEP; } // a firm landing
+  airTime = onFloor ? 0 : airTime + dt;
+}
+
+// Moves the ground velocity toward (tx, tz) by at most step m/s.
+function steer(tx, tz, step) {
+  const dx = tx - vel.x, dz = tz - vel.z, d = Math.hypot(dx, dz);
+  const k = d > step ? step / d : 1;
+  vel.x += dx * k;
+  vel.z += dz * k;
 }
 
 // Once a frame, after moving: slide, crouch and lean head toward what the input asks, as far as the world allows.
