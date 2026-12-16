@@ -5,7 +5,7 @@ import { octree } from './world.js';
 import { BASE_X } from './rules.js';
 
 // Movement: the ground speed heads straight for where the keys point (no damping, so no drift), the capsule is
-// pushed out of the octree as in three.js games_fps, plus sprint, crouch, slide and lean. The capsule is RADIUS thick; STAND / CROUCH is the gap between its two ball centres:
+// pushed out of the octree as in three.js games_fps, plus sprint, crouch, slide, lean and wall running. The capsule is RADIUS thick; STAND / CROUCH is the gap between its two ball centres:
 // 1.8 m tall standing (eye 1.45 m), 1.1 m crouched (eye 0.75 m).
 const GRAVITY = 30, JUMP = 10;
 const WALK = 6.25;        // m/s on foot; sprint, crouch and the gun's moveSpeed scale it
@@ -19,6 +19,17 @@ const RADIUS = 0.35, STAND = 1.1, CROUCH = 0.4;
 const STEPS = 5, MAX_SPEED = 15; // physics sub-steps a frame; m/s
 const SPRINT = 1.4; // speed while sprinting; crouching halves it
 const SLIDE_FROM = 5, SLIDE_SPEED = 11, SLIDE_TIME = 0.8, SLIDE_FRICTION = 1.5; // m/s needed, m/s, s, damping
+// Wall run: jump at a wall while moving fast along it, holding forward. You run along it for up to WALLRUN_TIME,
+// barely sinking, and jump off it with a push away from it. One wall run per jump: landing gives the next one,
+// so wall jumps can't climb (jump 1.67 m + lift 0.38 m + wall jump 1.67 m = 3.7 m, under the 4 m blocks).
+const WALLRUN_TIME = 1.2;   // s
+const WALLRUN_FROM = 5;     // m/s along the wall needed to start
+const WALLRUN_SPEED = 8.75; // m/s held along the wall (sprint speed)
+const WALL_GRAVITY = 0.1;   // share of gravity while on the wall
+const WALL_LIFT = 1.5;      // m/s upward at most when getting onto the wall: the run arcs up 0.4 m, then sinks
+const WALL_JUMP = 6;        // m/s push away from the wall when jumping off it (plus a normal jump upward)
+const WALL_FACING = 0.8;    // how straight at the wall you may look and still run on it (cosine)
+const WALL_ROLL = 0.12;     // rad the view tilts away from the wall
 const LEAN = 0.45, LEAN_ROLL = 0.15, WALL_GAP = 0.3; // eye shift (m), camera roll (rad), eye kept this far from walls
 const POSE_RATE = 7; // crouch and lean take 1/7 s
 
@@ -29,13 +40,15 @@ export const EYE = RADIUS + STAND; // standing eye height above the feet
 const vel = new Vector3(), move = new Vector3(), ray = new Ray();
 const headroom = new Capsule(new Vector3(), new Vector3(), RADIUS - 0.05); // thinner, so walls beside me don't count
 let airTime = 0, onFloor = false, crouch = 0, lean = 0, slide = 0, wasCrouch = false;
+let wallRun = 0, wallUsed = false, sinceWall = 1, jumpWas = false, wallRoll = 0; // wallRun: s left on the wall
+const wallN = new Vector3(); // the wall's normal, flat, pointing away from it
 
 // Puts the player's feet at pos, standing, facing the arena centre.
 export function placePlayer(pos) {
   collider.start.set(pos.x, pos.y + RADIUS, pos.z);
   collider.end.set(pos.x, pos.y + RADIUS + STAND, pos.z);
   vel.set(0, 0, 0);
-  airTime = 0;
+  airTime = wallRun = 0;
   crouch = lean = slide = 0;
   resetToggles();
   input.yaw = Math.atan2(pos.x, pos.z);
@@ -66,7 +79,22 @@ function subStep(dt, speed) {
   const s = Math.sin(input.yaw), c = Math.cos(input.yaw);
   const grounded = onFloor || airTime < GROUND_GRACE;
   const tx = (c * mx - s * my) * speed, tz = (-s * mx - c * my) * speed; // the ground velocity the keys ask for
-  if (slide) { // no steering mid-slide, only friction
+  const jumped = input.jump && !jumpWas; // a fresh press, so a held jump doesn't throw me off the wall at once
+  jumpWas = input.jump;
+  sinceWall += dt;
+  if (wallRun > 0) {
+    wallRun -= dt;
+    if (jumped) { vel.addScaledVector(wallN, WALL_JUMP).y = JUMP; wallRun = 0; } // jump off the wall
+    else if (input.y <= 0 || sinceWall > 0.1) wallRun = 0;                     // let go, or ran off its end
+    else { // along the wall at least WALLRUN_SPEED, pressed lightly into it so it keeps touching
+      const into = vel.x * wallN.x + vel.z * wallN.z;
+      vel.x -= wallN.x * into;
+      vel.z -= wallN.z * into;
+      const k = Math.max(1, WALLRUN_SPEED / (Math.hypot(vel.x, vel.z) || 1));
+      vel.x = vel.x * k - wallN.x;
+      vel.z = vel.z * k - wallN.z;
+    }
+  } else if (slide) { // no steering mid-slide, only friction
     const f = Math.exp(-SLIDE_FRICTION * dt);
     vel.x *= f;
     vel.z *= f;
@@ -75,7 +103,7 @@ function subStep(dt, speed) {
   else steer(tx, tz, speed * dt / ((tx || tz) && tx * vel.x + tz * vel.z >= 0 ? ACCEL_TIME : STOP_TIME));
   if (onFloor && input.jump) { vel.y = JUMP; slide = 0; }
   if (onFloor) vel.y = Math.max(0, vel.y);
-  else vel.y -= GRAVITY * dt;
+  else vel.y -= GRAVITY * (wallRun > 0 ? WALL_GRAVITY : 1) * dt;
   vel.clampLength(0, MAX_SPEED);
   collider.translate(move.copy(vel).multiplyScalar(dt));
 
@@ -84,10 +112,18 @@ function subStep(dt, speed) {
   if (hit) {
     onFloor = hit.normal.y > 0;
     if (!onFloor) vel.addScaledVector(hit.normal, -hit.normal.dot(vel));
+    if (Math.abs(hit.normal.y) < 0.3) { wallN.set(hit.normal.x, 0, hit.normal.z).normalize(); sinceWall = 0; }
     if (hit.depth >= 1e-10) collider.translate(hit.normal.multiplyScalar(hit.depth));
   }
   if (onFloor && airTime > LAND_AFTER && !slide) { vel.x *= LAND_KEEP; vel.z *= LAND_KEEP; } // a firm landing
   airTime = onFloor ? 0 : airTime + dt;
+  if (onFloor) wallUsed = false, wallRun = 0;
+  else if (!wallRun && !wallUsed && !sinceWall && airTime > 0.15 && input.y > 0 && !slide &&
+    Math.hypot(vel.x, vel.z) > WALLRUN_FROM && Math.abs(s * wallN.x + c * wallN.z) < WALL_FACING) {
+    wallRun = WALLRUN_TIME; // onto the wall: a fall stops, a rise slows to WALL_LIFT
+    wallUsed = true;
+    vel.y = Math.min(Math.max(vel.y, 0), WALL_LIFT);
+  }
 }
 
 // Moves the ground velocity toward (tx, tz) by at most step m/s.
@@ -126,7 +162,9 @@ export function updatePose(dt) {
   eye.set(rx * side, 0, rz * side).add(collider.end);
   pose.len = collider.end.y - collider.start.y;
   pose.lean = side * dir;
-  pose.roll = -pose.lean / LEAN * LEAN_ROLL;
+  const wallSide = Math.cos(input.yaw) * wallN.x - Math.sin(input.yaw) * wallN.z; // +1: the wall is on my left
+  wallRoll = approach(wallRoll, wallRun > 0 ? -wallSide * WALL_ROLL : 0, dt);  // tilt away from it over ~0.1 s
+  pose.roll = -pose.lean / LEAN * LEAN_ROLL + wallRoll;
 }
 
 function blockedAbove() {
