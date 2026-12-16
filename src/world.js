@@ -26,21 +26,17 @@ const EDGE = mirror([
 const HALF = [
   // the base is three bays, one per exit, joined at the back round a pillar
   [72.5, 16, 7, 1, WALL, GREY], [72.5, -16, 7, 1, WALL, GREY], [77.5, 0, 5, 6, WALL, GREY],
-  // lane walls (5 m: over them from a deck, eye 4.45 m, nothing shows), each with a 4 m gap at x = 23-27, tucked against the room wall and bent by walls on both sides
+  // lane walls (5 m: over them from a deck, eye 4.45 m, nothing shows), each with a 4 m gap at x = 23-27
   [11.5, 24.5, 23, 1, SHED, GREY], [47.5, 24.5, 41, 1, SHED, GREY], [17.5, -24.5, 11, 1, SHED, GREY], [47.5, -24.5, 41, 1, SHED, GREY],
-  [32, 21.5, 18, 1, TALL, BLUE], [32, -21.5, 18, 1, TALL, BLUE], [21, 27.5, 18, 1, TALL, BLUE], [21, -27.5, 18, 1, TALL, BLUE],
-  // the wall between the centre room and the side room: doorways at z = 0 and +-18, each bent
-  [22, 22, 1, 4, TALL, GREY], [22, 9, 1, 14, TALL, GREY], [22, -9, 1, 14, TALL, GREY], [22, -22, 1, 4, TALL, GREY],
-  [26, 0, 2, 8, TALL, BLUE], [26, 18, 2, 6, TALL, BLUE], [26, -18, 2, 6, TALL, BLUE], [18, 18, 2, 6, TALL, BLUE], [18, -18, 2, 6, TALL, BLUE],
-  // side room
-  [45, 0, 4, 10, TALL, BLUE], [38, 14, 6, 2, TALL, BLUE], [38, -14, 6, 2, TALL, BLUE], [56, 12, 2, 6, TALL, BLUE], [56, -12, 2, 6, TALL, BLUE],
+  // middle: open, one tall block each side
+  [45, 0, 4, 10, TALL, BLUE],
   [34, 6, 1, 3, LOW, SAND], [34, -6, 1, 3, LOW, SAND], [52, 20, 3, 1, LOW, SAND], [52, -20, 3, 1, LOW, SAND],
   [61, 4, 1, 3, LOW, SAND], [61, -4, 1, 3, LOW, SAND], [14, 13, 3, 1, LOW, SAND], [14, -13, 3, 1, LOW, SAND],
   // north lane: low cover only, so the long sightline stays; bridge pillars
   [8, 32, 1, 3, LOW, SAND], [40, 36, 1, 3, LOW, SAND], [52, 30, 3, 1, LOW, SAND], [60, 44, 1, 3, LOW, SAND],
   [44, 46, 3, 1, LOW, SAND], [12, 41.5, 1, 1, DECK - 1, WOOD], [12, 44.5, 1, 1, DECK - 1, WOOD],
   // south lane: tall blocks staggered so no line is long
-  [26, -38, 2, 8, TALL, BLUE], [36, -45, 2, 10, TALL, BLUE], [50, -34, 2, 16, TALL, BLUE],
+  [36, -45, 2, 10, TALL, BLUE], [50, -34, 2, 16, TALL, BLUE],
   [42, -30, 3, 1, LOW, SAND], [58, -36, 1, 3, LOW, SAND], [18, -46, 3, 1, LOW, SAND],
   // warehouse side walls with two 4 m doors (z = -44 and -31), crates inside
   [11.5, -48, 1, 4, SHED, GREEN], [11.5, -37.5, 1, 9, SHED, GREEN], [11.5, -27, 1, 4, SHED, GREEN],
