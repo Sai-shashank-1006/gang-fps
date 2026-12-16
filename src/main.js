@@ -1,6 +1,7 @@
 import './style.css';
 import { WebGLRenderer, Scene, PerspectiveCamera } from 'three';
 import { input, isTouch, showPlayPrompt } from './input.js';
+import { settings } from './settings.js';
 import { buildWorld, SPAWNS } from './world.js';
 import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
 import { initAvatars, syncRemotes, setRemote, hideRemote, updateRemotes } from './avatars.js';
@@ -16,7 +17,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 document.body.prepend(renderer.domElement);
 
 const scene = new Scene();
-const camera = new PerspectiveCamera(75, 1, 0.1, 200);
+const FOV = 75, ADS_FOV = 55, SCOPE_FOV = 30; // degrees: normal, aiming down sights, through the DMR scope
+const camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
 camera.rotation.order = 'YXZ';
 buildWorld(scene);
 initAvatars(scene);
@@ -77,11 +79,16 @@ renderer.setAnimationLoop(t => {
     if (alive) {
       stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
       updatePose(dt);
-      if (isTouch && input.fire) phoneAim(dt);
+      if (isTouch && input.fire && settings.assist) phoneAim(dt);
       fireGun(t, input.fire);
     }
     updateLife(t);
     setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);
+  }
+  const fov = input.aim && alive ? (heldGun().scope ? SCOPE_FOV : ADS_FOV) : FOV;
+  if (camera.fov !== fov) { // zoom in or out over about 0.1 s
+    camera.fov = Math.abs(fov - camera.fov) < 0.5 ? fov : camera.fov + (fov - camera.fov) * Math.min(1, 15 * dt);
+    camera.updateProjectionMatrix();
   }
   camera.position.copy(eye);
   camera.rotation.set(input.pitch, input.yaw, pose.roll);

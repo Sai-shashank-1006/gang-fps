@@ -16,6 +16,8 @@
     <button id="crouch">CROUCH</button>
     <button id="sprint">SPRINT</button>
     <button id="reload">R</button>
+    <button id="aim">AIM</button>
+    <button id="pause">❚❚</button>
     <button id="leanL" data-lean="-1">◀</button>
     <button id="leanR" data-lean="1">▶</button>
   </div>
@@ -53,6 +55,7 @@
         <input id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
         <button id="join">Join room</button>
       </div>
+      <button class="openSettings">Settings</button>
       <p id="status"></p>
     </div>
     <div id="room" class="panel" hidden>
@@ -68,7 +71,17 @@
       <p id="wait">Waiting for the host to start…</p>
     </div>
   </div>
-  <div id="play" class="overlay" hidden>Click to play</div>
+  <div id="play" class="overlay" hidden>
+    <div class="panel">
+      <button id="resume">Play</button>
+      <button class="openSettings">Settings</button>
+      <button id="leave">Leave match</button>
+    </div>
+  </div>
+  <div id="settings" class="overlay" hidden>
+    <div class="panel"><h2>Settings</h2><div id="opts"></div><button id="done">Done</button></div>
+  </div>
+  <div id="editBar">Drag the buttons <button id="layoutReset">Reset</button><button id="layoutDone">Done</button></div>
   <div id="lost" class="overlay" hidden>Connection lost — tap to rejoin</div>
   <div id="rotate" class="overlay">Rotate your phone to landscape</div>
   <script type="module" src="/src/main.js"></script>

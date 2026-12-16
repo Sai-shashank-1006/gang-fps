@@ -6,6 +6,7 @@ import { remotes } from './avatars.js';
 import { room, send } from './net.js';
 import { tracer } from './tracers.js';
 import { flash } from './hud.js';
+import { settings } from './settings.js';
 import { RULES, GUNS, baseAt } from './rules.js';
 
 export const PRIMARIES = Object.keys(GUNS).filter(k => k !== 'pistol');
@@ -45,7 +46,7 @@ export function reload() {
   send({ t: 'r', g: loadout[slot] });
   showAmmo();
 }
-addEventListener('keydown', e => e.code === 'KeyR' && e.target.tagName !== 'INPUT' && reload());
+addEventListener('keydown', e => e.code === settings.keys.reload && e.target.tagName !== 'INPUT' && reload());
 document.getElementById('reload').addEventListener('pointerdown', e => { e.stopPropagation(); reload(); });
 
 // A reload in progress starts over after switching.

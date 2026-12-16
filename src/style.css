@@ -58,6 +58,8 @@ canvas { display: block; }
 #touch #crouch, #touch #sprint { right: 124px; width: 64px; height: 64px; font-size: 11px; }
 #touch #sprint { bottom: 104px; }
 #touch #reload { right: 200px; width: 56px; height: 56px; }
+#touch #aim { right: 200px; bottom: 100px; width: 64px; height: 64px; font-size: 12px; }
+#touch #pause { top: 8px; left: 16px; right: auto; bottom: auto; width: 44px; height: 44px; }
 #touch [data-lean] { top: 64px; bottom: auto; right: auto; width: 52px; height: 52px; font-size: 18px; }
 #touch #leanL { left: 16px; }
 #touch #leanR { left: 80px; }
@@ -79,7 +81,7 @@ input { user-select: text; -webkit-user-select: text; }
     radial-gradient(circle at 50% 35%, #3b2a5ce6, #120c1ef2 75%);
 }
 .panel { display: flex; flex-direction: column; gap: 10px; width: min(380px, 92vw); max-height: 94vh; overflow: hidden auto; padding: 4px 8px 8px; box-sizing: border-box; }
-#room, #dead .panel {
+#room, #dead .panel, #play .panel, #settings .panel {
   padding: 16px; background: #1c1626f0; border: 4px solid #0b0910; border-radius: 12px;
   box-shadow: 0 8px 0 #0b0910, inset 0 0 0 2px #e8243c55;
 }
@@ -141,6 +143,26 @@ input { user-select: text; -webkit-user-select: text; }
   #list { max-height: 22vh; }
   #logo { max-height: 30vh; }
 }
+/* Pause and settings */
+#play, #settings { background: #120c1ecc; font-size: 18px; }
+#settings { z-index: 20; }
+#resume { background: #ffc21a; color: #16121c; text-shadow: none; font-size: 34px; }
+#leave { background: #e8243c; }
+#settings .panel { width: min(520px, 94vw); touch-action: pan-y; }
+.opt { display: grid; grid-template-columns: 1fr 1.3fr 3em; align-items: center; gap: 8px; margin: 6px 0; text-align: left; font-size: 16px; }
+.opt button { grid-column: span 2; padding: 4px 10px; font-size: 18px; }
+.panel .opt input { padding: 0; border: 0; background: none; accent-color: #ffc21a; }
+.opt span { text-align: right; }
+#opts button.on { background: #ffc21a; color: #16121c; text-shadow: none; }
+/* Phones, editing the button layout: every overlay steps aside, the buttons get dashed outlines */
+#editBar {
+  display: none; position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 30; gap: 8px;
+  align-items: center; padding: 6px 10px; background: #1c1626f0; border: 3px solid #0b0910; border-radius: 10px; font-size: 16px;
+}
+#editBar button { font: inherit; padding: 6px 12px; }
+.editing #editBar { display: flex; }
+.editing .overlay { display: none !important; }
+.editing #touch button { outline: 3px dashed #ffc21a; }
 .locked { pointer-events: none; }
 .panel p { margin: 0; font-weight: 400; }
 @media (orientation: portrait) { .touch #rotate { display: flex; } }
