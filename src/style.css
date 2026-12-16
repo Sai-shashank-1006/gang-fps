@@ -72,23 +72,54 @@ canvas { display: block; }
 #menu:not([hidden]) ~ #play, #dead:not([hidden]) ~ #play { display: none; } /* the PC prompt waits for the match */
 
 input { user-select: text; -webkit-user-select: text; }
-#menu { z-index: 5; background: #0d1117d9; font-size: 18px; }
-.panel { display: flex; flex-direction: column; gap: 10px; width: min(360px, 90vw); }
-.panel h1, .panel h2 { margin: 0 0 4px; }
-#logo { width: min(380px, 80vw); max-height: 32vh; object-fit: contain; align-self: center; }
-.panel input, .panel button { font: inherit; padding: 10px 14px; border: 0; border-radius: 8px; }
-.panel button { background: #3f7cac; color: #fff; cursor: pointer; }
+/* Menus: comic look, dark purple night, chunky outlined buttons (red = go, blue = join, yellow = chosen / start). */
+#menu {
+  z-index: 5; font-size: 18px;
+  background: radial-gradient(#0005 1px, transparent 1.6px) 0 0 / 7px 7px,
+    radial-gradient(circle at 50% 35%, #3b2a5ce6, #120c1ef2 75%);
+}
+.panel { display: flex; flex-direction: column; gap: 10px; width: min(380px, 92vw); max-height: 94vh; overflow: hidden auto; padding: 4px 8px 8px; box-sizing: border-box; }
+#room, #dead .panel {
+  padding: 16px; background: #1c1626f0; border: 4px solid #0b0910; border-radius: 12px;
+  box-shadow: 0 8px 0 #0b0910, inset 0 0 0 2px #e8243c55;
+}
+.panel h1, .panel h2 { margin: 0 0 4px; font: 34px Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 3px 3px 0 #0b0910; }
+#logo { width: min(420px, 82vw); max-height: 34vh; object-fit: contain; align-self: center; filter: drop-shadow(0 6px 0 #0b0910); }
+.panel input, .panel button { font: inherit; padding: 10px 14px; border: 3px solid #0b0910; border-radius: 8px; }
+.panel input { background: #f3ead8; color: #16121c; font-weight: 700; }
+.panel input::placeholder { color: #16121c80; }
+.panel button {
+  font: 24px Bangers, Impact, sans-serif; letter-spacing: 1px; color: #fff; text-shadow: 2px 2px 0 #0b0910;
+  background: #3a3348; cursor: pointer; transform: skew(-6deg); box-shadow: 0 4px 0 #0b0910;
+}
+.panel button:active { transform: skew(-6deg) translateY(3px); box-shadow: 0 1px 0 #0b0910; }
 .panel button:disabled { opacity: 0.5; }
+#create { background: #e8243c; font-size: 30px; }
+#join, .panel [data-team="0"] { background: #2f7de1; }
+.panel [data-team="1"] { background: #e8243c; }
+#copy { background: #f3ead8; color: #16121c; text-shadow: none; }
+#go { background: #ffc21a; color: #16121c; text-shadow: none; font-size: 34px; }
+#modes button.on, #pick button.on, #loadout button.on, #teams button.on { background: #ffc21a; color: #16121c; text-shadow: none; outline: 3px solid #fff; }
+.or { display: flex; align-items: center; gap: 10px; font: 20px Bangers, Impact, sans-serif; letter-spacing: 1px; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 2px solid #fff4; }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; min-width: 0; }
 #code { text-transform: uppercase; letter-spacing: 4px; text-align: center; }
-#roomCode { color: #e0a458; letter-spacing: 4px; }
-#modes button.on, #pick button.on, #loadout button.on, #teams button.on { background: #e0a458; color: #000; }
-#win { color: #e0a458; }
-#dead { z-index: 4; background: #400b; }
+#roomCode { color: #ffc21a; letter-spacing: 3px; }
+#win { color: #ffc21a; }
+#list { background: #0b091099; border-radius: 8px; padding: 6px 0; }
+#dead { z-index: 4; background: radial-gradient(circle, #5a0d1acc, #1a0508ee); }
 #dead .panel { width: min(560px, 94vw); text-align: center; }
-#pick button, #loadout button { font-size: 15px; padding: 10px 4px; }
+#pick button, #loadout button { font-size: 18px; padding: 8px 2px; }
 .touch #pick b, .touch #loadout b { display: none; }
+@media (max-height: 500px) { /* phones held sideways: a compact card */
+  .panel { gap: 6px; width: min(460px, 92vw); }
+  .panel h2 { font-size: 24px; }
+  .panel input, .panel button { padding: 5px 10px; font-size: 18px; }
+  #create, #go { font-size: 22px; }
+  #list { max-height: 22vh; }
+  #logo { max-height: 30vh; }
+}
 .locked { pointer-events: none; }
 .panel p { margin: 0; font-weight: 400; }
 @media (orientation: portrait) { .touch #rotate { display: flex; } }
