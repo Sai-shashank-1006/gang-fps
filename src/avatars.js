@@ -1,10 +1,13 @@
 import { SphereGeometry, CylinderGeometry, BoxGeometry, Mesh, MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3 } from 'three';
+import { eye } from './player.js';
+import { sees } from './world.js';
 
 // Other players: a capsule (two balls and a tube) that crouches and leans as theirs does, a visor that shows
 // their aim and a name tag. Network state: [x, y, z, yaw, pitch, shots, len, lean], where x, y, z is the
 // bottom ball's centre and len / lean place the top ball (their eye). Drawn state slides from where it is
 // drawn to the newest network state over INTERP_MS.
 const INTERP_MS = 100;
+const DRAW_FAR = 120; // m: players farther away are only drawn while nothing hides them
 const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
 const TEAM_COLORS = [0x2f6fff, 0xff4040];
 const ballGeo = new SphereGeometry(0.35, 12, 8);
@@ -110,6 +113,7 @@ function setLabel(r, name) {
 }
 
 // Every frame: place each avatar, and its eye (the top of its hitbox, for shots and aim assist).
+// group.visible says alive; tilt.visible (the body) and the label also say drawn.
 export function updateRemotes(now) {
   for (let i = 0; i < remotes.length; i++) {
     const r = remotes[i], k = progress(r, now);
@@ -122,7 +126,8 @@ export function updateRemotes(now) {
     r.head.position.y = reach;
     r.head.rotation.x = at(r, 4, k);
     r.label.position.y = len + 0.75;
-    r.label.visible = len > 0.75; // crouched or sliding, the name goes down too, or it would show over low cover
     r.eye.set(Math.cos(yaw) * lean, len, -Math.sin(yaw) * lean).add(r.group.position);
+    r.tilt.visible = r.group.position.distanceTo(eye) < DRAW_FAR || sees(eye, r.eye);
+    r.label.visible = r.tilt.visible && len > 0.75; // crouched or sliding, the name goes down too, or it would show over low cover
   }
 }

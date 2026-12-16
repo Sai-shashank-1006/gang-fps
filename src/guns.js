@@ -146,7 +146,7 @@ const hittable = r => r.enemy && r.group.visible &&
 
 function wallDist() {
   const h = octree.rayIntersect(ray);
-  return h ? h.distance : 100;
+  return h ? h.distance : 300; // open sky: past the far end of the map
 }
 
 const wrapAngle = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;

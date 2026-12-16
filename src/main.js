@@ -66,10 +66,14 @@ on.kill = m => {
 };
 setInterval(() => alive && room.phase === 'play' && sendPose(shots), 50);
 
-let last = 0;
+// Add ?fps to the address (before any #CODE) to see the frame rate.
+const fpsBox = location.search.includes('fps') &&
+  document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;top:4px;right:8px;color:#fff;font:14px monospace;z-index:9' }));
+let last = 0, frames = 0, fpsFrom = 0;
 renderer.setAnimationLoop(t => {
   const dt = Math.min(0.05, (t - last) / 1000); // player.js counts on frames of at most 0.05 s
   last = t;
+  if (fpsBox && ++frames && t - fpsFrom >= 1000) { fpsBox.textContent = `${frames} fps`; frames = 0; fpsFrom = t; }
   if (room.phase === 'play') {
     if (alive) {
       stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
