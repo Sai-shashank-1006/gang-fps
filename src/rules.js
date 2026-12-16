@@ -26,7 +26,7 @@ export const healed = (hp, hurt, now) =>
 
 // The map in metres: the playing area is |x| < MAP_X, |z| < MAP_Z, and the TDM bases fill its two ends:
 // team 0's beyond x = -BASE_X, team 1's beyond x = BASE_X.
-export const MAP_X = 80, MAP_Z = 50, BASE_X = 68;
+export const MAP_X = 60, MAP_Z = 40, BASE_X = 51;
 
 // Whose base x is in (0 or 1), or -1. In TDM nobody in a base deals or takes damage, and enemies can't get in.
 export const baseAt = x => (x < -BASE_X ? 0 : x > BASE_X ? 1 : -1);

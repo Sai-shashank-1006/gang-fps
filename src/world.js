@@ -14,12 +14,16 @@ const FLOOR = 0x2e333d, SKY = 0x9cc3e6;
 // (z < -25, close fights: it runs through the warehouse). Doorways are bent by a wall in front, so no line of
 // sight runs far through them. Every wall is at least 1 m thick. Boxes are [x, z, width, depth, height, colour,
 // bottom = 0]. HALF is the +x half, copied mirrored to the -x half; CENTRE sits across x = 0.
-const HALF = [
-  // boundary, and the base wall with three 4 m exits, one per lane (z = -34, 0, 34)
+// The layout below is drawn on a 160 x 100 m grid and scaled to the arena by fit(); 1 m walls stay 1 m.
+const SX = MAP_X / 80, SZ = MAP_Z / 50;
+const fit = ([x, z, w, d, ...rest]) => [x * SX, z * SZ, w > 1 ? w * SX : w, d > 1 ? d * SZ : d, ...rest];
+// boundary, and the base wall with three exits, one per lane
+const EDGE = mirror([
   [MAP_X + 0.5, 0, 1, 2 * MAP_Z + 2, WALL, GREY],
   [(MAP_X + 1) / 2, MAP_Z + 0.5, MAP_X + 1, 1, WALL, GREY], [(MAP_X + 1) / 2, -MAP_Z - 0.5, MAP_X + 1, 1, WALL, GREY],
-  [BASE_X + 0.5, -43, 1, 14, WALL, GREY], [BASE_X + 0.5, -17, 1, 30, WALL, GREY],
-  [BASE_X + 0.5, 17, 1, 30, WALL, GREY], [BASE_X + 0.5, 43, 1, 14, WALL, GREY],
+  ...[[-43, 14], [-17, 30], [17, 30], [43, 14]].map(([z, d]) => [BASE_X + 0.5, z * SZ, 1, d * SZ, WALL, GREY]),
+]);
+const HALF = [
   // the base is three bays, one per exit, joined at the back round a pillar
   [72.5, 16, 7, 1, WALL, GREY], [72.5, -16, 7, 1, WALL, GREY], [77.5, 0, 5, 6, WALL, GREY],
   // lane walls (5 m: over them from a deck, eye 4.45 m, nothing shows), each with a 4 m gap at x = 23-27, tucked against the room wall and bent by walls on both sides
@@ -54,7 +58,7 @@ const RAMPS = [[8, 17, 0, 6], [24, 33, 43, 4]];
 export const octree = new Octree();
 // Feet positions: 8 around the middle, and 6 in each base (its team's in TDM). FFA uses all of them.
 export const SPAWNS = mirror([[30, 0], [46, 38], [46, -36], [12, 18], [75, -40], [75, -24], [75, -8], [75, 8], [75, 24], [75, 40]])
-  .map(([x, z]) => new Vector3(x, 0, z));
+  .map(([x, z]) => new Vector3(x * SX, 0, z * SZ));
 
 // Each [x, ...] entry and its mirror image across x = 0.
 function mirror(list) {
@@ -71,8 +75,8 @@ export function buildWorld(scene) {
   scene.add(sun);
 
   const parts = [box(0, 0, 2 * MAP_X + 2, 2 * MAP_Z + 2, 1, FLOOR, -1)];
-  for (const b of [...CENTRE, ...mirror(HALF)]) parts.push(box(...b));
-  for (const [top, foot, z, w] of RAMPS) parts.push(ramp(top, foot, z, w), ramp(-top, -foot, z, w));
+  for (const b of [...EDGE, ...[...CENTRE, ...mirror(HALF)].map(fit)]) parts.push(box(...b));
+  for (const [top, foot, z, w] of RAMPS) parts.push(ramp(top * SX, foot * SX, z * SZ, w * SZ), ramp(-top * SX, -foot * SX, z * SZ, w * SZ));
   const map = new Mesh(mergeGeometries(parts), new MeshLambertMaterial({ vertexColors: true }));
   for (const g of parts) g.dispose();
   scene.add(map);
