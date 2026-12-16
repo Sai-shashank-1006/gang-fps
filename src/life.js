@@ -66,14 +66,14 @@ function pickSpawn() {
   return best;
 }
 
-// Respawn screen: tap a primary or press 1-5; it is used from the next spawn. Alive: 1/2 or tapping the gun box switch guns.
-const pick = $('pick');
+// Room screen before a match, and the respawn screen: tap a primary or press 1-5; it is used from the next spawn.
+// Alive: 1/2 or tapping the gun box switch guns.
 function choose(key) {
   loadout[0] = key;
-  for (const b of pick.children) b.classList.toggle('on', b.dataset.gun === key);
+  for (const b of document.querySelectorAll('[data-gun]')) b.classList.toggle('on', b.dataset.gun === key);
 }
-PRIMARIES.forEach((key, i) => {
-  const b = pick.appendChild(document.createElement('button'));
+for (const box of [$('pick'), $('loadout')]) PRIMARIES.forEach((key, i) => {
+  const b = box.appendChild(document.createElement('button'));
   b.dataset.gun = key;
   b.innerHTML = `<b>${i + 1}</b> ${key.toUpperCase()}`;
   b.onclick = () => choose(key);

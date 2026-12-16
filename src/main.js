@@ -9,7 +9,7 @@ import { startMenu, renderMenu } from './lobby.js';
 import { shots, heldGun, fireGun, phoneAim, remoteShot } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
-import { showScores, addFeed, setText, mmss, TEAMS } from './hud.js';
+import { showScores, addFeed, setText, mmss } from './hud.js';
 
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -42,10 +42,9 @@ on.room = () => {
   showScores(room);
   endsAt = performance.now() + room.left;
   enemyEnd = room.mode === 'tdm' ? (room.team ? -1 : 1) : 0; // team 0's base is at the -x end
-  const as = room.phase + (room.phase === 'play' ? room.team : '');
+  const as = room.phase;
   if (as === joinedAs) return;
   if (room.phase === 'play') {
-    if (joinedAs.startsWith('play')) addFeed(`Teams evened: you're on ${TEAMS[room.team]} now`, true);
     respawn();
     showPlayPrompt();
   } else document.exitPointerLock();

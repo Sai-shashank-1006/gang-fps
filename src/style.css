@@ -83,12 +83,12 @@ input { user-select: text; -webkit-user-select: text; }
 .row > * { flex: 1; min-width: 0; }
 #code { text-transform: uppercase; letter-spacing: 4px; text-align: center; }
 #roomCode { color: #e0a458; letter-spacing: 4px; }
-#modes button.on, #pick button.on { background: #e0a458; color: #000; }
+#modes button.on, #pick button.on, #loadout button.on, #teams button.on { background: #e0a458; color: #000; }
 #win { color: #e0a458; }
 #dead { z-index: 4; background: #400b; }
 #dead .panel { width: min(560px, 94vw); text-align: center; }
-#pick button { font-size: 15px; padding: 10px 4px; }
-.touch #pick b { display: none; }
+#pick button, #loadout button { font-size: 15px; padding: 10px 4px; }
+.touch #pick b, .touch #loadout b { display: none; }
 .locked { pointer-events: none; }
 .panel p { margin: 0; font-weight: 400; }
 @media (orientation: portrait) { .touch #rotate { display: flex; } }

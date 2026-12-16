@@ -14,6 +14,8 @@ export function renderMenu() {
   $('win').hidden = room.phase !== 'over';
   for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === room.mode);
   $('modes').classList.toggle('locked', !host);
+  $('teams').hidden = room.mode !== 'tdm';
+  for (const b of $('teams').children) b.classList.toggle('on', +b.dataset.team === room.team);
   $('go').hidden = !host;
   $('wait').hidden = host;
 }
@@ -49,6 +51,7 @@ export function startMenu() {
     ? navigator.clipboard.writeText(inviteLink()).then(() => { $('copy').textContent = 'Link copied!'; })
     : prompt('Copy this link:', inviteLink()); // clipboard needs https; plain-http LAN testing falls back here
   $('modes').onclick = e => { if (e.target.dataset.mode) send({ t: 'mode', mode: e.target.dataset.mode }); };
+  $('teams').onclick = e => { if (e.target.dataset.team) send({ t: 'team', team: +e.target.dataset.team }); };
   $('go').onclick = () => send({ t: 'start' });
   on.lost = reason => {
     $('lost').textContent = `${reason || 'Connection lost'} — tap to rejoin`;

@@ -19,7 +19,7 @@ export default {
   },
 };
 
-// Smaller team first; on a tie a PC player goes to the team with fewer PCs.
+// A newcomer's starting team: the smaller one; on a tie a PC goes to the team with fewer PCs. Players then pick their own.
 function pickTeam(pc, list) {
   const size = [0, 0], pcs = [0, 0];
   for (const p of list) { size[p.team]++; if (p.pc) pcs[p.team]++; }
@@ -80,13 +80,12 @@ export class Room extends DurableObject {
     this.dirty = true; // the newcomer needs everyone's position
   }
 
-  // A player left or was dropped: keep their score in case they rejoin, and even out the teams.
+  // A player left or was dropped: keep their score in case they rejoin.
   remove(pl) {
     const i = this.players.indexOf(pl);
     if (i < 0) return;
     this.players.splice(i, 1);
     this.gone.set(pl.token, { k: pl.k, d: pl.d });
-    this.rebalance(Date.now());
     if (this.players.length) this.sendRoom();
   }
 
@@ -106,6 +105,9 @@ export class Room extends DurableObject {
       if (m.t === 'p') this.move(pl, m.p, now);
       else if (m.t === 'f') this.fire(pl, m, now);
       else if (Object.hasOwn(GUNS, m.g)) reload(magOf(pl, m.g), GUNS[m.g], now);
+    } else if (m.t === 'team' && this.phase !== 'play' && (m.team === 0 || m.team === 1)) {
+      pl.team = m.team; // anyone picks their own team between matches
+      this.sendRoom();
     } else if (pl === this.players[0] && this.phase !== 'play') {
       // outside a match, only the host changes the room
       if (m.t === 'mode' && (m.mode === 'ffa' || m.mode === 'tdm')) {
@@ -189,7 +191,6 @@ export class Room extends DurableObject {
     }
     this.gone.clear();
     this.teams = [0, 0];
-    this.balance();
     this.phase = 'play';
     this.ends = now + MATCH_MS;
     this.sendRoom();
@@ -203,28 +204,6 @@ export class Room extends DurableObject {
     this.win = first === second ? 'Draw' : `${leader} wins`;
     this.phase = 'over';
     this.sendRoom();
-  }
-
-  // Re-deals teams at the start: PCs first so they split evenly, then phones fill the smaller team.
-  balance() {
-    const placed = [];
-    for (const p of [...this.players].sort((a, b) => b.pc - a.pc || Math.random() - 0.5)) {
-      p.team = pickTeam(p.pc, placed);
-      placed.push(p);
-    }
-  }
-
-  // TDM: when someone leaves and a team is two bigger, its newest player (a PC if that team has more PCs) moves
-  // to the other team and respawns there.
-  rebalance(now) {
-    if (this.mode !== 'tdm' || this.phase !== 'play') return;
-    const of = t => this.players.filter(p => p.team === t);
-    const [big, small] = [of(0), of(1)].sort((a, b) => b.length - a.length);
-    if (big.length - small.length < 2) return;
-    const pc = big.filter(p => p.pc).length > small.filter(p => p.pc).length;
-    const p = big.findLast(p => p.pc === pc) ?? big.at(-1);
-    p.team = 1 - p.team;
-    this.spawn(p, now);
   }
 
   tick() {
