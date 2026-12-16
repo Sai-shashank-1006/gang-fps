@@ -1,49 +1,92 @@
-import { SphereGeometry, CylinderGeometry, BoxGeometry, Mesh, MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3 } from 'three';
+import { MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3, AnimationMixer, LoopOnce, NearestFilter, SRGBColorSpace } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { eye } from './player.js';
 import { sees } from './world.js';
 
-// Other players: a capsule (two balls and a tube) that crouches and leans as theirs does, a visor that shows
-// their aim and a name tag. Network state: [x, y, z, yaw, pitch, shots, len, lean], where x, y, z is the
-// bottom ball's centre and len / lean place the top ball (their eye). Drawn state slides from where it is
-// drawn to the newest network state over INTERP_MS.
+// Other players: the SkullBonk skeleton (public/skullbonk.glb, exported from IoSkeleton.blend) animated from how
+// they move, tilted when they lean, their colour on its bandana, and a name tag. Shots still test the capsule from
+// the bottom ball to the eye, which the model fills: 1.8 m tall, skull centred on the eye. Network state:
+// [x, y, z, yaw, pitch, shots, len, lean], where x, y, z is the bottom ball's centre and len / lean place the top
+// ball (their eye). Drawn state slides from where it is drawn to the newest network state over INTERP_MS.
 const INTERP_MS = 100;
 const DRAW_FAR = 120; // m: players farther away are only drawn while nothing hides them
+const DEATH_MS = 1500; // the death animation shows this long, then the body goes
+const FADE = 0.15; // s to blend from one animation to the next
+const SEND_S = 0.05; // s between a moving player's updates (main.js)
+const SPEED_MS = 200;
 const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
 const TEAM_COLORS = [0x2f6fff, 0xff4040];
-const ballGeo = new SphereGeometry(0.35, 12, 8);
-const tubeGeo = new CylinderGeometry(0.35, 0.35, 1, 12, 1, true);
-const visorGeo = new BoxGeometry(0.42, 0.12, 0.12);
-const visorMat = new MeshLambertMaterial({ color: 0x111111 });
+const MODEL = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'skullbonk.glb');
+const ATLAS = MODEL.scene.getObjectByProperty('isMesh', true).material.map.image; // 48 x 8: six 8 px colour swatches
+const BANDANA = 16; // x of the bandana's swatch
 export const remotes = [];
-let scene;
+let scene, lastNow = 0;
 
 export function initAvatars(s) {
   scene = s;
 }
 
 function addRemote(id) {
-  const mat = new MeshLambertMaterial();
+  const map = new CanvasTexture(Object.assign(document.createElement('canvas'), { width: 48, height: 8 }));
+  map.magFilter = map.minFilter = NearestFilter;
+  map.generateMipmaps = map.flipY = false;
+  map.colorSpace = SRGBColorSpace;
+  const mat = new MeshLambertMaterial({ map, flatShading: true });
+  const model = clone(MODEL.scene);
+  model.traverse(o => { if (o.isMesh) o.material = mat; });
+  model.scale.setScalar(1.8 / 1.62);
+  model.rotation.y = Math.PI; // it faces +z; yaw 0 looks down -z
+  model.position.y = -0.35; // feet below the bottom ball's centre
+  const mixer = new AnimationMixer(model), acts = {};
+  for (const clip of MODEL.animations) acts[clip.name.slice(3)] = mixer.clipAction(clip); // SB_Idle → Idle
+  for (const once of [acts.Jump, acts.Death]) { once.setLoop(LoopOnce); once.clampWhenFinished = true; }
   const group = new Group(); // at the bottom ball, turned to their yaw
   const tilt = new Group(); // leans around the bottom ball
-  const tube = new Mesh(tubeGeo, mat);
-  const head = new Group(); // top ball and visor, pitched to their aim
-  const visor = new Mesh(visorGeo, visorMat);
-  visor.position.z = -0.3;
-  head.add(new Mesh(ballGeo, mat), visor);
-  tilt.add(new Mesh(ballGeo, mat), tube, head);
+  tilt.add(model);
   group.add(tilt);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, tilt, tube, head, mat, label: null, name: '', enemy: true, shots: 0, t0: 0,
-    eye: new Vector3(), from: new Float64Array(8), to: new Float64Array(8) };
+  const r = { id, group, tilt, mat, map, mixer, acts, anim: '', color: -1, label: null, name: '', enemy: true, alive: false,
+    diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, t0: 0, eye: new Vector3(), from: new Float64Array(8), to: new Float64Array(8) };
   remotes.push(r);
   return r;
+}
+
+// Their colour on the bandana swatch of their own copy of the atlas.
+function paint(r, color) {
+  if (r.color === color) return;
+  const g = r.map.image.getContext('2d');
+  g.drawImage(ATLAS, 0, 0);
+  g.fillStyle = '#' + color.toString(16).padStart(6, '0');
+  g.fillRect(BANDANA, 0, 8, 8);
+  r.map.needsUpdate = true;
+  r.color = color;
+}
+
+// Cross-fades to the named animation unless it is already playing.
+function play(r, name) {
+  if (r.anim === name) return;
+  r.acts[r.anim]?.fadeOut(FADE);
+  r.acts[name].reset().fadeIn(FADE).play();
+  r.anim = name;
+}
+
+// The animation for how they move: speeds in m/s (walking tops out at 6.25, sprinting at 8.75).
+function moving(r) {
+  if (r.vy > 4) return 'Jump';
+  if (r.vy < -4) return 'Fall';
+  const still = r.speed < 0.5;
+  if (r.to[6] < 0.75) return still ? 'Crouch_Idle' : 'Crouch_Walk';
+  return still ? 'Idle' : r.speed < 4 ? 'Walk' : r.speed < 7.5 ? 'Run' : 'Sprint';
 }
 
 function removeAt(i) {
   const r = remotes[i];
   scene.remove(r.group);
+  r.mixer.stopAllAction();
   r.mat.dispose();
+  r.map.dispose();
   disposeLabel(r);
   remotes.splice(i, 1);
 }
@@ -54,16 +97,19 @@ export function syncRemotes(room) {
   for (const p of room.players) {
     if (p.id === room.myId) continue;
     const r = remotes.find(r => r.id === p.id) || addRemote(p.id);
-    r.mat.color.setHex(room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
+    paint(r, room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
     r.enemy = room.mode === 'ffa' || p.team !== room.team;
     if (r.name !== p.name) setLabel(r, p.name);
   }
 }
 
-// Dead players vanish until their next position arrives.
+// Dead players fall over, then vanish until their next position arrives.
 export function hideRemote(id) {
   const r = remotes.find(r => r.id === id);
-  if (r) r.group.visible = false;
+  if (!r || !r.alive) return;
+  r.alive = false;
+  r.diedAt = performance.now();
+  play(r, 'Death');
 }
 
 // A new network state: slide toward it from where the avatar is drawn now (or start there if it was hidden).
@@ -71,7 +117,13 @@ export function hideRemote(id) {
 export function setRemote(id, a, now) {
   const r = remotes.find(r => r.id === id);
   if (!r) return null;
-  const shown = r.group.visible, fired = shown && a[5] !== r.shots;
+  const shown = r.alive, fired = shown && a[5] !== r.shots;
+  r.vy = shown ? (a[1] - r.to[1]) / SEND_S : 0;
+  // Speed over at least SPEED_MS of updates: from one update to the next, timing jitters too much.
+  if (!shown || now - r.wt >= SPEED_MS) {
+    r.speed = shown ? Math.hypot(a[0] - r.wx, a[2] - r.wz) / ((now - r.wt) / 1000) : 0;
+    r.wx = a[0]; r.wz = a[2]; r.wt = now;
+  }
   const k = progress(r, now);
   for (let i = 0; i < 8; i++) {
     r.from[i] = shown ? at(r, i, k) : a[i];
@@ -79,7 +131,8 @@ export function setRemote(id, a, now) {
   }
   r.shots = a[5];
   r.t0 = now;
-  r.group.visible = true;
+  r.alive = r.group.visible = true;
+  play(r, moving(r));
   return fired ? r : null;
 }
 
@@ -112,22 +165,24 @@ function setLabel(r, name) {
   r.name = name;
 }
 
-// Every frame: place each avatar, and its eye (the top of its hitbox, for shots and aim assist).
-// group.visible says alive; tilt.visible (the body) and the label also say drawn.
+// Every frame: place and animate each avatar, and set its eye (the top of its hitbox, for shots and aim assist).
+// r.alive: can be shot. group.visible: alive or still falling over. tilt.visible (the body) and the label: drawn.
 export function updateRemotes(now) {
+  const dt = Math.min(0.1, (now - lastNow) / 1000);
+  lastNow = now;
   for (let i = 0; i < remotes.length; i++) {
     const r = remotes[i], k = progress(r, now);
-    const yaw = at(r, 3, k), len = at(r, 6, k), lean = at(r, 7, k), reach = Math.hypot(len, lean);
+    if (!r.alive && now - r.diedAt > DEATH_MS) r.group.visible = false;
+    if (!r.group.visible) continue;
+    if (r.alive && now - r.t0 > 150) { r.speed = r.vy = 0; play(r, moving(r)); } // standing still sends nothing
+    const yaw = at(r, 3, k), len = at(r, 6, k), lean = at(r, 7, k);
     r.group.position.set(at(r, 0, k), at(r, 1, k), at(r, 2, k));
     r.group.rotation.y = yaw;
     r.tilt.rotation.z = -Math.atan2(lean, len);
-    r.tube.scale.y = reach;
-    r.tube.position.y = reach / 2;
-    r.head.position.y = reach;
-    r.head.rotation.x = at(r, 4, k);
-    r.label.position.y = len + 0.75;
+    r.label.position.y = len + 0.6;
     r.eye.set(Math.cos(yaw) * lean, len, -Math.sin(yaw) * lean).add(r.group.position);
     r.tilt.visible = r.group.position.distanceTo(eye) < DRAW_FAR || sees(eye, r.eye);
-    r.label.visible = r.tilt.visible && len > 0.75; // crouched or sliding, the name goes down too, or it would show over low cover
+    r.label.visible = r.alive && r.tilt.visible && len > 0.75; // crouched or sliding, the name would show over low cover
+    if (r.tilt.visible) r.mixer.update(dt);
   }
 }

@@ -56,7 +56,7 @@ function pickSpawn() {
     let near = 1000, seen = false;
     head.set(s.x, s.y + EYE, s.z);
     for (const r of remotes) {
-      if (!r.enemy || !r.group.visible) continue;
+      if (!r.enemy || !r.alive) continue;
       near = Math.min(near, s.distanceTo(r.group.position));
       seen ||= sees(r.eye, head);
     }

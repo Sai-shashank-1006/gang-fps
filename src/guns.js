@@ -141,7 +141,7 @@ function target(maxDist) {
 }
 
 // Enemies in sight that a shot can hurt: in TDM nobody in a base deals or takes damage (the server's rule too).
-const hittable = r => r.enemy && r.group.visible &&
+const hittable = r => r.enemy && r.alive &&
   (room.mode !== 'tdm' || (baseAt(collider.start.x) < 0 && baseAt(r.group.position.x) < 0));
 
 function wallDist() {
