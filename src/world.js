@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, Mesh, MeshLambertMaterial, Vector3, Ray, GridHelper, HemisphereLight, DirectionalLight, Color, Fog } from 'three';
+import { BoxGeometry, BufferAttribute, Mesh, MeshLambertMaterial, Vector3, Ray, GridHelper, EdgesGeometry, LineSegments, LineBasicMaterial, HemisphereLight, DirectionalLight, Color, Fog } from 'three';
 import { Octree } from 'three/addons/math/Octree.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MAP_X, MAP_Z, BASE_X } from './rules.js';
@@ -6,8 +6,9 @@ import { MAP_X, MAP_Z, BASE_X } from './rules.js';
 // Heights in metres. Low cover hides a crouched player (1.1 m tall); a standing one (eye 1.45 m) shoots over it.
 // Jumps reach 1.67 m (2.9 m from low cover), so nobody gets onto TALL; decks are reached by ramps.
 const LOW = 1.2, TALL = 4, DECK = 3, SHED = 5, WALL = 6;
-const GREY = 0x5b6475, BLUE = 0x3f7cac, SAND = 0xe0a458, WOOD = 0x8a6f4d, RED = 0xc8553d, GREEN = 0x5f7f55;
-const FLOOR = 0x2e333d, SKY = 0x9cc3e6;
+// Each kind of structure has its own colour: outer walls, lane walls, tall blocks, low cover, decks, warehouse.
+const GREY = 0x3d4250, LANE = 0xcbb89a, BLUE = 0x2f6fb5, SAND = 0xf0a830, WOOD = 0x8a5a3c, RED = 0xc8553d, GREEN = 0x2a9d8f;
+const FLOOR = 0x8c9a7a, SKY = 0x9cc3e6, EDGE_INK = 0x111111;
 
 // Three lanes run along x between the bases: north (z > 25, the long one for the DMR, with the bridge), the
 // middle (|z| < 24: a centre room with the raised platform and tower, flanked by a room on each side) and south
@@ -27,7 +28,7 @@ const HALF = [
   // the base is three bays, one per exit, joined at the back round a pillar
   [72.5, 16, 7, 1, WALL, GREY], [72.5, -16, 7, 1, WALL, GREY], [77.5, 0, 5, 6, WALL, GREY],
   // lane walls (5 m: over them from a deck, eye 4.45 m, nothing shows), each with a 4 m gap at x = 23-27
-  [11.5, 24.5, 23, 1, SHED, GREY], [47.5, 24.5, 41, 1, SHED, GREY], [17.5, -24.5, 11, 1, SHED, GREY], [47.5, -24.5, 41, 1, SHED, GREY],
+  [11.5, 24.5, 23, 1, SHED, LANE], [47.5, 24.5, 41, 1, SHED, LANE], [17.5, -24.5, 11, 1, SHED, LANE], [47.5, -24.5, 41, 1, SHED, LANE],
   // middle: open, one tall block each side
   [45, 0, 4, 10, TALL, BLUE],
   [34, 6, 1, 3, LOW, SAND], [34, -6, 1, 3, LOW, SAND], [52, 20, 3, 1, LOW, SAND], [52, -20, 3, 1, LOW, SAND],
@@ -75,10 +76,10 @@ export function buildWorld(scene) {
   for (const [top, foot, z, w] of RAMPS) parts.push(ramp(top * SX, foot * SX, z * SZ, w * SZ), ramp(-top * SX, -foot * SX, z * SZ, w * SZ));
   const map = new Mesh(mergeGeometries(parts), new MeshLambertMaterial({ vertexColors: true }));
   for (const g of parts) g.dispose();
-  scene.add(map);
+  scene.add(map, new LineSegments(new EdgesGeometry(map.geometry), new LineBasicMaterial({ color: EDGE_INK }))); // dark outlines
   octree.fromGraphNode(map);
 
-  const grid = new GridHelper(2 * MAP_X, MAP_X / 2, 0x48505e, 0x48505e);
+  const grid = new GridHelper(2 * MAP_X, MAP_X / 2, 0x75836a, 0x75836a);
   grid.position.y = 0.01;
   scene.add(grid);
 }
