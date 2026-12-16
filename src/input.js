@@ -6,7 +6,7 @@ export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, s
 
 const MOUSE_SENS = 0.0022;
 const TOUCH_SENS = 0.005;
-const JOY_RADIUS = 55, JOY_SPRINT = 0.95; // px; share of the radius that counts as the edge
+const JOY_RADIUS = 55, JOY_SPRINT = 0.95, JOY_DEAD = 0.12; // px; shares of the radius: the edge, and the dead centre
 
 function look(dx, dy, sens) {
   input.yaw -= dx * sens;
@@ -23,7 +23,7 @@ playPrompt.onclick = () => document.body.requestPointerLock();
 export function showPlayPrompt() {
   playPrompt.hidden = isTouch || !!document.pointerLockElement;
 }
-document.addEventListener('pointerlockchange', showPlayPrompt);
+document.addEventListener('pointerlockchange', () => { showPlayPrompt(); if (!document.pointerLockElement) releaseAll(); });
 
 // PC: WASD, space jumps, Shift sprints, hold C to crouch (never Ctrl: Ctrl+W closes the tab), hold Q/E to lean,
 // pointer-lock mouse look, left button fires.
@@ -40,7 +40,9 @@ function onKey(e) {
 }
 addEventListener('keydown', onKey);
 addEventListener('keyup', onKey);
-addEventListener('blur', () => { keys = {}; input.x = input.y = input.lean = 0; input.jump = input.fire = input.sprint = input.crouch = false; });
+// Losing the window or the mouse lock lets go of every held key.
+function releaseAll() { keys = {}; input.x = input.y = input.lean = 0; input.jump = input.fire = input.sprint = input.crouch = false; }
+addEventListener('blur', releaseAll);
 document.addEventListener('mousemove', e => {
   if (document.pointerLockElement) look(e.movementX, e.movementY, MOUSE_SENS);
 });
@@ -99,8 +101,9 @@ if (isTouch) {
       const len = Math.hypot(dx, dy);
       input.sprint = sprintLock || len >= JOY_RADIUS * JOY_SPRINT;
       if (len > JOY_RADIUS) { dx *= JOY_RADIUS / len; dy *= JOY_RADIUS / len; }
-      input.x = dx / JOY_RADIUS;
-      input.y = -dy / JOY_RADIUS;
+      const live = len >= JOY_RADIUS * JOY_DEAD; // a resting thumb doesn't push
+      input.x = live ? dx / JOY_RADIUS : 0;
+      input.y = live ? -dy / JOY_RADIUS : 0;
       knob.style.transform = `translate(${dx}px,${dy}px)`;
     } else if (e.pointerId === lookId) {
       look(e.clientX - lx, e.clientY - ly, TOUCH_SENS);
