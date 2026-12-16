@@ -110,7 +110,8 @@ input { user-select: text; -webkit-user-select: text; }
 #list { background: #0b091099; border-radius: 8px; padding: 6px 0; }
 #dead { z-index: 4; background: radial-gradient(circle, #5a0d1acc, #1a0508ee); }
 #dead .panel { width: min(560px, 94vw); text-align: center; }
-#pick button, #loadout button { font-size: 18px; padding: 8px 2px; }
+#pick button, #loadout button { font-size: 18px; padding: 6px 2px; white-space: nowrap; }
+#pick b, #loadout b { display: block; font-size: 13px; opacity: 0.7; } /* the key number sits above the name: every button the same height */
 .touch #pick b, .touch #loadout b { display: none; }
 @media (max-height: 500px) { /* phones held sideways: a compact card */
   .panel { gap: 6px; width: min(460px, 92vw); }
