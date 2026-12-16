@@ -74,8 +74,8 @@ renderer.setAnimationLoop(t => {
     if (alive) {
       stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
       updatePose(dt);
-      const autoFire = isTouch && phoneAim(dt);
-      fireGun(t, input.fire || autoFire);
+      if (isTouch && input.fire) phoneAim(dt);
+      fireGun(t, input.fire);
     }
     updateLife(t);
     setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);

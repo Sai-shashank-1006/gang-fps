@@ -47,17 +47,20 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mousedown', e => { if (e.button === 0 && document.pointerLockElement) input.fire = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) input.fire = false; });
 
-// Phone crouch and lean buttons are toggles that light up while on. Respawning turns them off.
-const crouchBtn = document.getElementById('crouch'), leanBtns = document.querySelectorAll('[data-lean]');
-function setToggles(crouch, lean) {
+// Phone crouch, sprint and lean buttons are toggles that light up while on. Respawning turns them off.
+const crouchBtn = document.getElementById('crouch'), sprintBtn = document.getElementById('sprint'), leanBtns = document.querySelectorAll('[data-lean]');
+let sprintLock = false;
+function setToggles(crouch, lean, sprint = sprintLock) {
   input.crouch = crouch;
   input.lean = lean;
+  input.sprint = sprintLock = sprint;
   crouchBtn.classList.toggle('on', crouch);
+  sprintBtn.classList.toggle('on', sprint);
   for (const b of leanBtns) b.classList.toggle('on', +b.dataset.lean === lean);
 }
-export const resetToggles = () => setToggles(false, 0);
+export const resetToggles = () => setToggles(false, 0, false);
 
-// Phone: left 40% is a floating joystick (pushed to the edge it sprints), the rest is drag-to-look.
+// Phone: left 40% is a floating joystick (pushed to the edge it sprints, as does SPRINT when on), the rest is drag-to-look.
 // Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed;
 // FIRE also looks, so one thumb can shoot and aim.
 if (isTouch) {
@@ -73,6 +76,7 @@ if (isTouch) {
     const lean = +e.target.dataset.lean, flag = e.target.dataset.hold;
     if (lean) return setToggles(input.crouch, input.lean === lean ? 0 : lean);
     if (e.target === crouchBtn) return setToggles(!input.crouch, input.lean);
+    if (e.target === sprintBtn) return setToggles(input.crouch, input.lean, !sprintLock);
     if (flag) {
       held[e.pointerId] = flag;
       input[flag] = true;
@@ -93,7 +97,7 @@ if (isTouch) {
     if (e.pointerId === joyId) {
       let dx = e.clientX - ox, dy = e.clientY - oy;
       const len = Math.hypot(dx, dy);
-      input.sprint = len >= JOY_RADIUS * JOY_SPRINT;
+      input.sprint = sprintLock || len >= JOY_RADIUS * JOY_SPRINT;
       if (len > JOY_RADIUS) { dx *= JOY_RADIUS / len; dy *= JOY_RADIUS / len; }
       input.x = dx / JOY_RADIUS;
       input.y = -dy / JOY_RADIUS;
@@ -105,7 +109,7 @@ if (isTouch) {
   });
 
   const end = e => {
-    if (e.pointerId === joyId) { joyId = null; input.x = input.y = 0; input.sprint = false; joy.hidden = true; }
+    if (e.pointerId === joyId) { joyId = null; input.x = input.y = 0; input.sprint = sprintLock; joy.hidden = true; }
     if (e.pointerId === lookId) lookId = null;
     if (held[e.pointerId]) { input[held[e.pointerId]] = false; delete held[e.pointerId]; }
   };

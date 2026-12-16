@@ -101,10 +101,11 @@ export class Room extends DurableObject {
     pl.seen = now;
     let m;
     try { m = JSON.parse(data); } catch { return; }
-    if (this.phase === 'play' && (m.t === 'p' || m.t === 'f')) {
+    if (this.phase === 'play' && (m.t === 'p' || m.t === 'f' || m.t === 'r')) {
       pl.active = now;
       if (m.t === 'p') this.move(pl, m.p, now);
-      else this.fire(pl, m, now);
+      else if (m.t === 'f') this.fire(pl, m, now);
+      else if (Object.hasOwn(GUNS, m.g)) reload(magOf(pl, m.g), GUNS[m.g], now);
     } else if (pl === this.players[0] && this.phase !== 'play') {
       // outside a match, only the host changes the room
       if (m.t === 'mode' && (m.mode === 'ffa' || m.mode === 'tdm')) {
@@ -156,13 +157,10 @@ export class Room extends DurableObject {
   // Could the gun fire now? If so, uses up a round. Shots can't come faster than the gun's rate (one clock for
   // both guns, as on the device) or from an empty magazine: an empty gun reloads by itself, as on the device.
   canFire(pl, g, gun, now) {
-    const mag = (pl.mags[g] ??= { left: gun.mag, reloaded: 0 });
+    const mag = magOf(pl, g);
     if (pl.next > now + LAG_MS || mag.reloaded > now + LAG_MS) return false;
     pl.next = Math.max(pl.next, now) + 1000 / gun.rps;
-    if (--mag.left === 0) {
-      mag.left = gun.mag;
-      mag.reloaded = now + gun.reload * 1000;
-    }
+    if (--mag.left === 0) reload(mag, gun, now);
     return true;
   }
 
@@ -258,6 +256,14 @@ export class Room extends DurableObject {
     const s = JSON.stringify(m);
     for (const p of this.players) sendTo(p, s);
   }
+}
+
+const magOf = (pl, g) => (pl.mags[g] ??= { left: GUNS[g].mag, reloaded: 0 });
+
+// Starts a reload (an empty mag, or R): full again, but no shot from this gun counts for `reload` seconds.
+function reload(mag, gun, now) {
+  mag.left = gun.mag;
+  mag.reloaded = now + gun.reload * 1000;
 }
 
 // A socket that is closing throws on send; its close event removes the player.

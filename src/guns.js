@@ -18,7 +18,7 @@ export const heldGun = () => GUNS[loadout[slot]];
 
 const DEG = Math.PI / 180;
 const RADIUS_SQ = 0.35 ** 2, HEAD_SQ = 0.1 ** 2; // hitbox radius; hits within 0.1 m of the eye, or above it, are headshots
-const ASSIST_CONE = 0.1, ASSIST_PULL = 2.5; // radians off the crosshair; share of that gap closed per second
+const ASSIST_CONE = 0.08, ASSIST_PULL = 1.2; // radians off the crosshair; share of that gap closed per second
 const ray = new Ray(), onRay = new Vector3(), onSeg = new Vector3();
 const muzzle = new Vector3(), end = new Vector3(), chest = new Vector3(), toEnemy = new Vector3();
 const hit = { r: null, dist: 0, head: false };
@@ -36,6 +36,17 @@ export function refill() {
   ammo[1] = GUNS[loadout[1]].mag;
   switchGun(0);
 }
+
+// R, or the phone's R button: empties the mag so fireGun reloads it, and tells the server, which refuses this
+// gun's shots until the reload is done.
+export function reload() {
+  if (!ammo[slot] || ammo[slot] === heldGun().mag) return; // already reloading, or full
+  ammo[slot] = 0;
+  send({ t: 'r', g: loadout[slot] });
+  showAmmo();
+}
+addEventListener('keydown', e => e.code === 'KeyR' && e.target.tagName !== 'INPUT' && reload());
+document.getElementById('reload').addEventListener('pointerdown', e => { e.stopPropagation(); reload(); });
 
 // A reload in progress starts over after switching.
 export function switchGun(s = 1 - slot) {
@@ -74,6 +85,8 @@ function shoot(g, now) {
     if (t) hits.push(t.r.id, t.head ? 1 : 0);
     tracer(muzzle, ray.at(t ? t.dist : wallDist(), end), now);
   }
+  input.pitch = Math.min(1.5, pitch + g.kick * DEG); // recoil: the view climbs, and drifts a little sideways
+  input.yaw = yaw + (Math.random() - 0.5) * g.kick * DEG;
   send({ t: 'f', g: loadout[slot], h: hits });
   if (hits.length) flash('crosshair', { background: ['#f33', '#fff'], transform: ['scale(2.5)', 'none'] }, 150);
 }
@@ -84,10 +97,10 @@ export function remoteShot(r, now) {
   tracer(ray.origin, ray.at(wallDist(), end), now);
 }
 
-// Phones, not with a scoped gun: ease the aim toward the closest visible enemy near the crosshair,
-// and return true while one is under it, which fires.
+// Phones, while FIRE is held, not with a scoped gun: gently ease the aim toward the closest visible enemy
+// near the crosshair. It never fires by itself.
 export function phoneAim(dt) {
-  if (heldGun().scope) return false;
+  if (heldGun().scope) return;
   let best = ASSIST_CONE, yawGap = 0, pitchGap = 0;
   for (const r of remotes) {
     if (!hittable(r)) continue;
@@ -102,8 +115,6 @@ export function phoneAim(dt) {
   const k = Math.min(1, ASSIST_PULL * dt);
   input.yaw += yawGap * k;
   input.pitch += pitchGap * k;
-  aim(eye, input.yaw, input.pitch, 0);
-  return !!target(RULES.aimAssistRange);
 }
 
 // Points `ray` from origin along yaw/pitch, up to `spread` degrees off at random.

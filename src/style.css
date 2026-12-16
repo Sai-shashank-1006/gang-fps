@@ -55,7 +55,9 @@ canvas { display: block; }
   color: #fff; font: inherit; font-size: 14px;
 }
 #touch #fire { bottom: 124px; width: 90px; height: 90px; background: #f443; }
-#touch #crouch { right: 124px; width: 64px; height: 64px; font-size: 11px; }
+#touch #crouch, #touch #sprint { right: 124px; width: 64px; height: 64px; font-size: 11px; }
+#touch #sprint { bottom: 104px; }
+#touch #reload { right: 200px; width: 56px; height: 56px; }
 #touch [data-lean] { top: 64px; bottom: auto; right: auto; width: 52px; height: 52px; font-size: 18px; }
 #touch #leanL { left: 16px; }
 #touch #leanR { left: 80px; }

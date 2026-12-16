@@ -10,14 +10,14 @@ export const RULES = {
 };
 
 // rps = shots/sec, range in metres, spread = most degrees a pellet strays. Comment = time to kill, body shots.
-// scope: no aim assist or auto-fire with it.
+// scope: no aim assist with it. kick = degrees the view climbs per shot (recoil).
 export const GUNS = {
-  ar:      { dmg: 20, rps: 8,  mag: 30, reload: 2,   range: 40 },                       // 0.50 s
-  smg:     { dmg: 17, rps: 12, mag: 30, reload: 1.6, range: 15 },                       // 0.42 s
-  lmg:     { dmg: 18, rps: 9,  mag: 75, reload: 4,   range: 40, moveSpeed: 0.85 },      // 0.56 s
-  dmr:     { dmg: 45, rps: 3,  mag: 12, reload: 2.5, range: Infinity, scope: true },    // 0.67 s
-  shotgun: { dmg: 13, rps: 1,  mag: 6,  reload: 3,   range: 8, pellets: 8, spread: 5 }, // 1 shot up close
-  pistol:  { dmg: 25, rps: 4,  mag: 12, reload: 1.2, range: 20 },                       // 0.75 s
+  ar:      { dmg: 20, rps: 8,  mag: 30, reload: 2,   range: 40, kick: 0.6 },                       // 0.50 s
+  smg:     { dmg: 17, rps: 12, mag: 30, reload: 1.6, range: 15, kick: 0.5 },                       // 0.42 s
+  lmg:     { dmg: 18, rps: 9,  mag: 75, reload: 4,   range: 40, moveSpeed: 0.85, kick: 0.6 },      // 0.56 s
+  dmr:     { dmg: 45, rps: 3,  mag: 12, reload: 2.5, range: Infinity, scope: true, kick: 2.5 },    // 0.67 s
+  shotgun: { dmg: 13, rps: 1,  mag: 6,  reload: 3,   range: 8, pellets: 8, spread: 5, kick: 5 }, // 1 shot up close
+  pistol:  { dmg: 25, rps: 4,  mag: 12, reload: 1.2, range: 20, kick: 1.5 },                       // 0.75 s
 };
 
 // Health after healing: hp is what the last damage left, at time `hurt` (ms); healing starts regenAfter s later.
