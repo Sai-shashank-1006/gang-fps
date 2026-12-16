@@ -12,7 +12,7 @@ const WALK = 6.25;        // m/s on foot; sprint, crouch and the gun's moveSpeed
 const ACCEL_TIME = 0.1;   // s from standing to full speed
 const STOP_TIME = 0.05;   // s from full speed to standing with no key held, or to turn round
 const AIR_ACCEL = 20;     // m/s² of steering in the air; with no key held it also bleeds off the old direction
-const MIN_SPEED = 0.3;    // m/s: slower than this on the ground is a dead stop
+const MIN_SPEED = 0.3;    // m/s: asking for less than this on the ground is a dead stop
 const GROUND_GRACE = 0.05; // s: resting on the floor touches it only every other sub-step; this bridges the gaps
 const LAND_KEEP = 0.5, LAND_AFTER = 0.2; // landing after LAND_AFTER s in the air keeps this share of the speed
 const RADIUS = 0.35, STAND = 1.1, CROUCH = 0.4;
@@ -71,9 +71,8 @@ function subStep(dt, speed) {
     vel.x *= f;
     vel.z *= f;
   } else if (!grounded) steer(tx, tz, AIR_ACCEL * dt);
-  else if (!tx && !tz) vel.x = vel.z = 0; // no keys on the ground: stop dead
+  else if (Math.hypot(tx, tz) < MIN_SPEED) vel.x = vel.z = 0; // no keys (or barely any) on the ground: stop dead
   else steer(tx, tz, speed * dt / ((tx || tz) && tx * vel.x + tz * vel.z >= 0 ? ACCEL_TIME : STOP_TIME));
-  if (grounded && !slide && Math.hypot(vel.x, vel.z) < MIN_SPEED) vel.x = vel.z = 0;
   if (onFloor && input.jump) { vel.y = JUMP; slide = 0; }
   if (onFloor) vel.y = Math.max(0, vel.y);
   else vel.y -= GRAVITY * dt;
