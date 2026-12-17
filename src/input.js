@@ -103,16 +103,28 @@ document.addEventListener('mouseup', e => {
 });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
-// Phones, with gyro aim on: turning the phone turns the view, one to one at gyro speed 1. rotationRate is in
-// degrees a second around the phone's own axes; held sideways, its x axis is the world's up and y the screen's
-// side-to-side (both flipped when it is turned the other way round).
-let gyroAt = 0;
+// Phones, with gyro aim on: the view turns the way the phone turns, one to one at gyro speed 1. rotationRate is in
+// degrees a second about the phone's own axes: alpha = x (along its short side), beta = y (its long side), gamma = z
+// (out of the screen). The screen's axes are those turned by its angle, so either way round works.
+// Up/down is the turn about the screen's left-right line. Left/right is the turn about the real vertical, which gravity
+// gives, so it works with the phone upright, leaned back or nearly flat.
+const UP = /Apple/.test(navigator.vendor) ? -1 : 1; // iPhones report gravity the other way round
+let gyroAt = 0, upY = 1, upZ = 0; // the real "up", smoothed, along the screen's up and out of the screen
 addEventListener('devicemotion', e => {
-  const r = e.rotationRate, now = performance.now(), dt = Math.min(0.1, (now - gyroAt) / 1000);
+  const r = e.rotationRate, g = e.accelerationIncludingGravity, now = performance.now(), dt = Math.min(0.1, (now - gyroAt) / 1000);
   gyroAt = now;
-  if (!settings.gyro || r?.beta == null) return;
-  const s = (screen.orientation?.angle === 270 ? -1 : 1) * settings.gyroSens * DEG * dt;
-  look(-r.beta, r.gamma, s);
+  if (!settings.gyro || r?.alpha == null) return;
+  const a = (screen.orientation?.angle ?? window.orientation ?? 0) * DEG, cos = Math.cos(a), sin = Math.sin(a);
+  if (g?.x != null) {
+    const k = Math.min(1, 5 * dt);
+    upY += (UP * (g.x * sin + g.y * cos) - upY) * k;
+    upZ += (UP * g.z - upZ) * k;
+  }
+  const tilt = r.alpha * cos - r.beta * sin, turn = r.alpha * sin + r.beta * cos, spin = r.gamma;
+  // The share of the turn about the real vertical, made up to the whole turn when the phone's own axis is near it.
+  const level = (turn * upY + spin * upZ) / (Math.hypot(upY, upZ) || 1);
+  const yaw = Math.sign(level) * Math.min(Math.abs(level) * 1.41, Math.hypot(turn, spin));
+  look(-yaw, -tilt, settings.gyroSens * DEG * dt);
 });
 
 // Phone: left 40% is a floating joystick (pushed to the edge it sprints, as does SPRINT when on), the rest is drag-to-look.
