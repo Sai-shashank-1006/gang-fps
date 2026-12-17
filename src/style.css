@@ -108,7 +108,7 @@ input { user-select: text; -webkit-user-select: text; }
 #menu {
   z-index: 5; font-size: 18px;
   background: radial-gradient(#0005 1px, transparent 1.6px) 0 0 / 7px 7px,
-    radial-gradient(circle at 50% 35%, #3b2a5ce6, #120c1ef2 75%);
+    radial-gradient(circle at 50% 40%, #2a1d48d9, #1a113099 60%, #120c1ecc); /* the fortress shows through at the sides */
 }
 .panel {
   display: flex; flex-direction: column; gap: calc(10 * var(--m)); width: min(380px, 92vw); max-height: 100%;
@@ -152,6 +152,7 @@ input { user-select: text; -webkit-user-select: text; }
 .d-crown { right: 7vw; top: 5dvh; height: 15dvh; transform: rotate(12deg); }
 .d-run { right: 4vw; top: 30dvh; height: 30dvh; }
 .d-pile { right: 3vw; bottom: 3dvh; height: 18dvh; }
+body:not(.editing):has(#menu:not([hidden])) #touch { visibility: hidden; }
 #menu:has(#room:not([hidden])) #doodles { display: none; } /* the room screen has its own */
 /* the settings screen's own set */
 .d-point { left: 3vw; top: 6dvh; height: 34dvh; }

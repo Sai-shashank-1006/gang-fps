@@ -3,6 +3,8 @@ import { WebGLRenderer, Scene, PerspectiveCamera } from 'three';
 import { input, isTouch, showPlayPrompt } from './input.js';
 import { settings } from './settings.js';
 import { buildWorld, SPAWNS } from './world.js';
+import { updateSky } from './sky.js';
+import { updateScenery } from './scenery.js';
 import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
 import { initAvatars, syncRemotes, setRemote, hideRemote, updateRemotes } from './avatars.js';
 import { room, on, sendPose, nameOf } from './net.js';
@@ -67,14 +69,19 @@ on.kill = m => {
 };
 setInterval(() => alive && room.phase === 'play' && sendPose(shots), 50);
 
-// Add ?fps to the address (before any #CODE) to see the frame rate.
+// Add ?fps to the address (before any #CODE) to see the frame rate and how much is drawn.
 const fpsBox = location.search.includes('fps') &&
   document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;top:4px;right:8px;color:#fff;font:14px monospace;z-index:9' }));
 let last = 0, frames = 0, fpsFrom = 0;
 renderer.setAnimationLoop(t => {
   const dt = Math.min(0.05, (t - last) / 1000); // player.js counts on frames of at most 0.05 s
   last = t;
-  if (fpsBox && ++frames && t - fpsFrom >= 1000) { fpsBox.textContent = `${frames} fps`; frames = 0; fpsFrom = t; }
+  if (fpsBox && ++frames && t - fpsFrom >= 1000) {
+    const { calls, triangles } = renderer.info.render;
+    fpsBox.textContent = `${frames} fps, ${calls} draws, ${Math.round(triangles / 1000)}k triangles`;
+    frames = 0;
+    fpsFrom = t;
+  }
   if (room.phase === 'play') {
     if (alive) {
       stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
@@ -94,5 +101,7 @@ renderer.setAnimationLoop(t => {
   camera.rotation.set(input.pitch, input.yaw, pose.roll);
   updateRemotes(t);
   updateTracers(t);
+  updateSky(t);
+  updateScenery(t, dt);
   renderer.render(scene, camera);
 });

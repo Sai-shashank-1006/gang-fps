@@ -1,11 +1,10 @@
 import { MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3, AnimationMixer, LoopOnce, NearestFilter, SRGBColorSpace } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { eye, RADIUS, STAND, CROUCH } from './player.js';
 import { sees } from './world.js';
+import { MODEL } from './model.js';
 
-// Other players: the SkullBonk skeleton (public/skullbonk.glb, exported from IoSkeleton.blend) animated from how
-// they move, tilted when they lean, their colour on its bandana, and a name tag. Shots still test the capsule from
+// Other players: the SkullBonk skeleton (model.js) animated from how they move, tilted when they lean, their colour on its bandana, and a name tag. Shots still test the capsule from
 // the bottom ball to the eye, which the model fills: 1.8 m tall, skull centred on the eye. Network state:
 // [x, y, z, yaw, pitch, shots, len, lean], where x, y, z is the bottom ball's centre and len / lean place the top
 // ball (their eye). Drawn state slides from where it is drawn to the newest network state over INTERP_MS.
@@ -17,7 +16,6 @@ const SEND_S = 0.05; // s between a moving player's updates (main.js)
 const SPEED_MS = 200;
 const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
 const TEAM_COLORS = [0x2f6fff, 0xff4040];
-const MODEL = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'skullbonk.glb');
 const ATLAS = MODEL.scene.getObjectByProperty('isMesh', true).material.map.image; // 48 x 8: six 8 px colour swatches
 const BANDANA = 16; // x of the bandana's swatch
 const SCALE = 1.8 / 1.62; // the model is 1.62 m tall
