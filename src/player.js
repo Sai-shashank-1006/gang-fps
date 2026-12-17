@@ -15,7 +15,7 @@ const AIR_ACCEL = 20;     // m/s² of steering in the air; with no key held it a
 const MIN_SPEED = 0.3;    // m/s: asking for less than this on the ground is a dead stop
 const GROUND_GRACE = 0.05; // s: resting on the floor touches it only every other sub-step; this bridges the gaps
 const LAND_KEEP = 0.5, LAND_AFTER = 0.2; // landing after LAND_AFTER s in the air keeps this share of the speed
-const RADIUS = 0.35, STAND = 1.1, CROUCH = 0.4;
+export const RADIUS = 0.35, STAND = 1.1, CROUCH = 0.4;
 const STEPS = 5, MAX_SPEED = 15; // physics sub-steps a frame; m/s
 const SPRINT = 1.4; // speed while sprinting; crouching halves it
 const SLIDE_FROM = 5, SLIDE_SPEED = 11, SLIDE_TIME = 0.8, SLIDE_FRICTION = 1.5; // m/s needed, m/s, s, damping

@@ -1,7 +1,7 @@
 import { MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3, AnimationMixer, LoopOnce, NearestFilter, SRGBColorSpace } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { eye } from './player.js';
+import { eye, RADIUS, STAND, CROUCH } from './player.js';
 import { sees } from './world.js';
 
 // Other players: the SkullBonk skeleton (public/skullbonk.glb, exported from IoSkeleton.blend) animated from how
@@ -20,6 +20,10 @@ const TEAM_COLORS = [0x2f6fff, 0xff4040];
 const MODEL = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'skullbonk.glb');
 const ATLAS = MODEL.scene.getObjectByProperty('isMesh', true).material.map.image; // 48 x 8: six 8 px colour swatches
 const BANDANA = 16; // x of the bandana's swatch
+const SCALE = 1.8 / 1.62; // the model is 1.62 m tall
+// The drawn model in metres: its head bone above the feet in the standing and the crouching animations, the skull's
+// centre above that bone, and how far in front of the feet the crouching animations hold the skull.
+const HEAD_UP = 1.15, HEAD_DOWN = 0.94, SKULL = 0.3, SKULL_AHEAD = 0.2;
 export const remotes = [];
 let scene, lastNow = 0;
 
@@ -35,7 +39,7 @@ function addRemote(id) {
   const mat = new MeshLambertMaterial({ map, flatShading: true });
   const model = clone(MODEL.scene);
   model.traverse(o => { if (o.isMesh) o.material = mat; });
-  model.scale.setScalar(1.8 / 1.62);
+  model.scale.setScalar(SCALE);
   model.rotation.y = Math.PI; // it faces +z; yaw 0 looks down -z
   model.position.y = -0.35; // feet below the bottom ball's centre
   const mixer = new AnimationMixer(model), acts = {};
@@ -47,7 +51,7 @@ function addRemote(id) {
   group.add(tilt);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, tilt, mat, map, mixer, acts, anim: '', color: -1, label: null, name: '', enemy: true, alive: false,
+  const r = { id, group, tilt, model, head: model.getObjectByName('head'), mat, map, mixer, acts, anim: '', color: -1, label: null, name: '', enemy: true, alive: false,
     diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, t0: 0, eye: new Vector3(), from: new Float64Array(8), to: new Float64Array(8) };
   remotes.push(r);
   return r;
@@ -183,6 +187,19 @@ export function updateRemotes(now) {
     r.eye.set(Math.cos(yaw) * lean, len, -Math.sin(yaw) * lean).add(r.group.position);
     r.tilt.visible = r.group.position.distanceTo(eye) < DRAW_FAR || sees(eye, r.eye);
     r.label.visible = r.alive && r.tilt.visible && len > 0.75; // crouched or sliding, the name would show over low cover
-    if (r.tilt.visible) r.mixer.update(dt);
+    if (!r.tilt.visible) continue;
+    r.mixer.update(dt);
+    fitToHitbox(r, r.alive ? len : STAND, r.alive ? lean : 0); // the dead fall over at full size
   }
+}
+
+// What you see is what you can hit: puts the skull on their eye, the top of the hitbox. The crouching animations
+// lower it by only 0.2 m while the eye drops 0.7 m, which left most of the skull above the hitbox and showing over
+// low cover. So the body under the skull is squashed until it fits; the skull keeps its size.
+function fitToHitbox(r, len, lean) {
+  const crouch = (STAND - len) / (STAND - CROUCH);
+  const squash = (RADIUS + Math.hypot(len, lean) - SKULL) / (HEAD_UP + (HEAD_DOWN - HEAD_UP) * crouch);
+  r.model.scale.y = SCALE * squash;
+  r.model.position.z = SKULL_AHEAD * crouch; // it faces -z in its group: back over the feet
+  r.head.scale.y = 1 / squash;
 }
