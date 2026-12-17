@@ -30,29 +30,30 @@ export function addFeed(text, mine) {
   setTimeout(() => line.remove(), 6000);
 }
 
-// After every room update: the top bar's score, the in-game board and the room screen's list.
+// After every room update: the top bar's score, and the players with their kills and deaths on the two sides of the
+// room screen and of the in-game board.
 export function showScores(room) {
   const mine = room.players.find(p => p.id === room.myId)?.k ?? 0;
   const best = Math.max(0, ...room.players.map(p => p.k));
   $('score').textContent = (room.mode === 'tdm' ? `Blue ${room.teams[0]} – ${room.teams[1]} Red` : `You ${mine} · Top ${best}`) + ` · to ${room.goal}`;
-  fillBoard($('board'), room);
-  fillBoard($('list'), room);
+  for (const el of document.querySelectorAll('[data-side]')) fillBoard(el, room, +el.dataset.side);
 }
 
-// Rows of name, kills, deaths: FFA by kills, TDM under each team's score.
-function fillBoard(el, room) {
+// One side's rows of name, kills, deaths, most kills first. TDM: Blue on the left (side 0), Red on the right, each
+// under its score. FFA: the better half on the left.
+function fillBoard(el, room, side) {
+  const tdm = room.mode === 'tdm', all = [...room.players].sort((a, b) => b.k - a.k), half = Math.ceil(all.length / 2);
+  const players = tdm ? all.filter(p => p.team === side) : side ? all.slice(half) : all.slice(0, half);
   el.textContent = '';
+  el.hidden = !tdm && !players.length;
   const row = (cls, ...cells) => {
     const r = el.appendChild(document.createElement('div'));
     r.className = cls;
     for (const c of cells) r.appendChild(document.createElement('span')).textContent = c;
   };
+  if (tdm) row('team t' + side, TEAMS[side], room.teams[side]);
   row('head', '', 'K', 'D');
-  const players = [...room.players].sort((a, b) => b.k - a.k);
-  for (const team of room.mode === 'tdm' ? [0, 1] : [-1]) {
-    if (team >= 0) row('t' + team, TEAMS[team], room.teams[team], '');
-    for (const p of players) if (team < 0 || p.team === team) row(p.id === room.myId ? 'me' : '', p.name, p.k, p.d);
-  }
+  for (const p of players) row(p.id === room.myId ? 'me' : '', p.name, p.k, p.d);
 }
 
 // The in-game board: hold Tab on PC, tap the top bar on a phone.

@@ -1,4 +1,13 @@
-﻿html, body {
+﻿/* Sizes follow the visible screen (dvh: without the browser's bar), so every phone shows everything. --u: the touch
+   buttons' unit, 1 px on a screen 390 px high. --m: the menus' unit, 1 px from 520 px up. --st to --sl: what the
+   notch, rounded corners and home bar cover at the top, right, bottom and left. */
+:root {
+  --u: clamp(0.62px, 100dvh / 390, 1.4px);
+  --m: clamp(0.58px, 100dvh / 520, 1px);
+  --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px);
+  --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
+}
+html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
@@ -21,22 +30,32 @@ canvas { display: block; }
 }
 #hurt { inset: 0; opacity: 0; box-shadow: inset 0 0 25vmin #f00c; }
 #top, #gun { left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 8px; background: #0007; pointer-events: auto; white-space: nowrap; }
-#top { top: 8px; font-size: 16px; }
-#gun { bottom: 40px; }
+#top { top: calc(8px + var(--st)); font-size: 16px; }
+#gun { bottom: calc(40px + var(--sb)); }
 #hp {
-  left: 50%; bottom: 12px; width: 180px; margin-left: -90px; border-radius: 6px;
+  left: 50%; bottom: calc(12px + var(--sb)); width: 180px; margin-left: -90px; border-radius: 6px;
   text-align: center; font-size: 14px; background: linear-gradient(90deg, #3a3 var(--hp, 100%), #0008 0);
 }
-#feed { top: 8px; right: 12px; text-align: right; font-size: 15px; }
+#feed { top: calc(8px + var(--st)); right: calc(12px + var(--sr)); text-align: right; font-size: 15px; }
 #feed .me { color: #e0a458; }
-#board { top: 44px; left: 50%; transform: translateX(-50%); width: min(340px, 80vw); padding: 6px 0; border-radius: 8px; background: #000c; }
-.board { text-align: left; font-size: 16px; max-height: 45vh; overflow: auto; touch-action: pan-y; }
-.board > div { display: grid; grid-template-columns: 1fr 2.5em 2.5em; padding: 1px 10px; }
+/* Names, kills and deaths, one .board a side: in the match (Tab, or a tap on the top bar) and on the room screen */
+#board {
+  top: calc(44px + var(--st)); left: 50%; transform: translateX(-50%); width: min(620px, 84vw);
+  max-height: calc(100dvh - 52px); display: flex; justify-content: center; align-items: flex-start; gap: 10px;
+}
+#board .board { flex: 1 1 0; max-width: 340px; }
+.board {
+  min-width: 0; min-height: 0; overflow: hidden auto; touch-action: pan-y; box-sizing: border-box; padding-bottom: 6px;
+  text-align: left; font-size: max(13px, 17 * var(--m)); background: #0b0910cc; border-radius: 8px;
+}
+.board > div { display: grid; grid-template-columns: 1fr 2em 2em; padding: 1px 10px; }
+.board span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board span + span { text-align: right; }
-.board .head { opacity: 0.6; font-size: 13px; }
-.board .me { color: #e0a458; }
-.t0 { color: #7aa5ff; }
-.t1 { color: #ff7070; }
+.board .head { opacity: 0.6; font-size: 0.8em; padding-top: 4px; }
+.board .me { color: #ffc21a; }
+.board .team { grid-template-columns: 1fr auto; padding: 2px 10px; font: 1.5em Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 2px 2px 0 #0b0910; }
+.t0 { background: #2f7de1; }
+.t1 { background: #e8243c; }
 
 #touch { position: fixed; inset: 0; display: none; touch-action: none; }
 .touch #touch { display: block; }
@@ -49,24 +68,35 @@ canvas { display: block; }
   position: absolute; left: 33px; top: 33px; width: 44px; height: 44px;
   border-radius: 50%; background: #fffa;
 }
+/* The touch buttons, in --u: --d across, --r and --b in from the right and the bottom (--l and --t: left and top) */
 #touch button {
-  position: fixed; right: 28px; bottom: 28px; width: 80px; height: 80px;
+  --d: 80; --r: 28; --b: 28; --f: 14; --size: calc(var(--d) * var(--u));
+  position: absolute; right: calc(var(--r) * var(--u) + var(--sr)); bottom: calc(var(--b) * var(--u) + var(--sb));
+  width: var(--size); height: var(--size); padding: 0; box-sizing: border-box;
   border-radius: 50%; border: 2px solid #fff8; background: #fff3;
-  color: #fff; font: inherit; font-size: 14px;
+  color: #fff; font: inherit; font-size: max(9px, var(--f) * var(--u));
 }
-#touch #fire { bottom: 124px; width: 90px; height: 90px; background: #f443; }
-#touch #crouch, #touch #sprint { right: 124px; width: 64px; height: 64px; font-size: 11px; }
-#touch #sprint { bottom: 104px; }
-#touch #reload { right: 200px; width: 56px; height: 56px; }
-#touch #aim { right: 200px; bottom: 100px; width: 64px; height: 64px; font-size: 12px; }
-#touch #pause { top: 8px; left: 16px; right: auto; bottom: auto; width: 44px; height: 44px; }
-#touch [data-lean] { top: 64px; bottom: auto; right: auto; width: 52px; height: 52px; font-size: 18px; }
-#touch #leanL { left: 16px; }
-#touch #leanR { left: 80px; }
+#touch #fire { --d: 90; --b: 124; background: #f443; }
+#touch #crouch { --d: 64; --r: 124; --f: 11; }
+#touch #sprint { --d: 64; --r: 124; --b: 104; --f: 11; }
+#touch #reload { --d: 56; --r: 200; }
+#touch #aim { --d: 64; --r: 200; --b: 100; --f: 12; }
+#touch #pause, #touch [data-lean] { right: auto; bottom: auto; left: calc(var(--l) * var(--u) + var(--sl)); top: calc(var(--t) * var(--u) + var(--st)); }
+#touch #pause { --d: 44; --l: 16; --t: 8; }
+#touch [data-lean] { --d: 52; --t: 64; --f: 18; }
+#touch #leanL { --l: 16; }
+#touch #leanR { --l: 80; }
+/* moved by the player (settings.js): its centre at --x, --y of the screen, but never over an edge */
+#touch button.placed {
+  right: auto !important; bottom: auto !important; transform: translate(-50%, -50%);
+  left: clamp(var(--sl) + var(--size) / 2, var(--x) * 100%, 100% - var(--sr) - var(--size) / 2) !important;
+  top: clamp(var(--st) + var(--size) / 2, var(--y) * 100%, 100% - var(--sb) - var(--size) / 2) !important;
+}
 #touch .on { background: #e0a458a0; border-color: #e0a458; }
 
 .overlay {
-  position: fixed; inset: 0; display: flex;
+  position: fixed; inset: 0; display: flex; box-sizing: border-box;
+  padding: max(8px, var(--st)) max(8px, var(--sr)) max(8px, var(--sb)) max(8px, var(--sl));
   align-items: center; justify-content: center; text-align: center;
   background: #000b; font-size: 28px;
 }
@@ -80,90 +110,94 @@ input { user-select: text; -webkit-user-select: text; }
   background: radial-gradient(#0005 1px, transparent 1.6px) 0 0 / 7px 7px,
     radial-gradient(circle at 50% 35%, #3b2a5ce6, #120c1ef2 75%);
 }
-.panel { display: flex; flex-direction: column; gap: 10px; width: min(380px, 92vw); max-height: 94vh; overflow: hidden auto; padding: 4px 8px 8px; box-sizing: border-box; }
-#room, #dead .panel, #play .panel, #settings .panel {
-  padding: 16px; background: #1c1626f0; border: 4px solid #0b0910; border-radius: 12px;
+.panel {
+  display: flex; flex-direction: column; gap: calc(10 * var(--m)); width: min(380px, 92vw); max-height: 100%;
+  overflow: hidden auto; touch-action: pan-y; padding: 4px 8px 8px; box-sizing: border-box;
+}
+.panel > * { flex-shrink: 0; }
+#room .panel, #dead .panel, #play .panel, #settings .panel {
+  padding: calc(16 * var(--m)); background: #1c1626f0; border: 4px solid #0b0910; border-radius: 12px;
   box-shadow: 0 8px 0 #0b0910, inset 0 0 0 2px #e8243c55;
 }
-.panel h1, .panel h2 { margin: 0 0 4px; font: 34px Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 3px 3px 0 #0b0910; }
+.panel h2 { margin: 0; font: calc(34 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 3px 3px 0 #0b0910; }
 #start { width: min(440px, 92vw); }
-#logo { width: 100%; max-height: 34vh; object-fit: contain; align-self: center; filter: drop-shadow(0 6px 0 #0b0910); }
-.panel input, .panel button { font: inherit; padding: 10px 14px; border: 3px solid #0b0910; border-radius: 8px; }
+#logo { flex-shrink: 1; width: 100%; min-height: min(48px, 11dvh); max-height: 34dvh; object-fit: contain; align-self: center; filter: drop-shadow(0 6px 0 #0b0910); } /* gives way to the buttons */
+.panel input, .panel button, .squad button { font: inherit; font-size: max(14px, 18 * var(--m)); padding: calc(10 * var(--m)) calc(14 * var(--m)); border: 3px solid #0b0910; border-radius: 8px; }
 .panel input { background: #f3ead8; color: #16121c; font-weight: 700; }
 .panel input::placeholder { color: #16121c80; }
-.panel button {
-  font: 24px Bangers, Impact, sans-serif; letter-spacing: 1px; color: #fff; text-shadow: 2px 2px 0 #0b0910;
+.panel button, .squad button {
+  font: calc(24 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; color: #fff; text-shadow: 2px 2px 0 #0b0910;
   background: #3a3348; cursor: pointer; transform: skew(-6deg); box-shadow: 0 4px 0 #0b0910;
 }
-.panel button:active { transform: skew(-6deg) translateY(3px); box-shadow: 0 1px 0 #0b0910; }
+.panel button:active, .squad button:active { transform: skew(-6deg) translateY(3px); box-shadow: 0 1px 0 #0b0910; }
 .panel button:disabled { opacity: 0.5; }
-#create { background: #e8243c; font-size: 30px; }
-#join, .panel [data-team="0"] { background: #2f7de1; }
-.panel [data-team="1"] { background: #e8243c; }
+.panel #create { background: #e8243c; font-size: calc(30 * var(--m)); }
+.panel #join, .squad [data-team="0"] { background: #2f7de1; }
+.squad [data-team="1"] { background: #e8243c; }
 #copy { background: #f3ead8; color: #16121c; text-shadow: none; }
-#go { background: #ffc21a; color: #16121c; text-shadow: none; font-size: 34px; }
-#modes button.on, #pick button.on, #loadout button.on, #teams button.on { background: #ffc21a; color: #16121c; text-shadow: none; outline: 3px solid #fff; }
-/* Doodles down both sides of the menu (from the SkullBonk sticker sheet); hidden where the screen is too narrow. */
+.panel #go { background: #ffc21a; color: #16121c; text-shadow: none; font-size: calc(34 * var(--m)); }
+#modes button.on, #pick button.on, #loadout button.on, .squad button.on { background: #ffc21a; color: #16121c; text-shadow: none; outline: 3px solid #fff; }
+/* The room screen: the players down both sides of the card, their sides' skeletons above and below them */
+#room { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; height: 100%; }
+#room .panel { flex: none; width: clamp(300px, 44vw, 420px); }
+.squad { flex: 0 1 300px; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: calc(8 * var(--m)); }
+.squad .board { flex: 0 1 auto; }
+.squad button { flex: none; }
+.squad img { flex: 0 1000 30dvh; min-height: 0; object-fit: contain; filter: drop-shadow(0 5px 0 #0b0910); } /* names first */
+/* Doodles down both sides of the start screen (from the SkullBonk sticker sheet); hidden where the screen is too narrow. */
 #doodles img, .side { position: absolute; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
-.d-peek { left: 3vw; top: 4vh; height: 22vh; transform: rotate(-8deg); }
-.d-aim { left: 12vw; top: 42vh; height: 13vh; opacity: 0.85; }
-.d-sleep { left: 2vw; bottom: 3vh; height: 24vh; }
-.d-crown { right: 7vw; top: 5vh; height: 15vh; transform: rotate(12deg); }
-.d-run { right: 4vw; top: 30vh; height: 30vh; }
-.d-pile { right: 3vw; bottom: 3vh; height: 18vh; }
-/* the room screen has its own set */
-#menu:has(#room:not([hidden])) .s, #menu:has(#start:not([hidden])) .r { display: none; }
-.d-cheer { left: 4vw; top: 5vh; height: 34vh; transform: rotate(-6deg); }
-.d-think { left: 3vw; bottom: 4vh; height: 28vh; }
-.d-king { right: 5vw; top: 5vh; height: 36vh; }
-.d-dab { right: 2vw; bottom: 4vh; height: 30vh; }
+.d-peek { left: 3vw; top: 4dvh; height: 22dvh; transform: rotate(-8deg); }
+.d-aim { left: 12vw; top: 42dvh; height: 13dvh; opacity: 0.85; }
+.d-sleep { left: 2vw; bottom: 3dvh; height: 24dvh; }
+.d-crown { right: 7vw; top: 5dvh; height: 15dvh; transform: rotate(12deg); }
+.d-run { right: 4vw; top: 30dvh; height: 30dvh; }
+.d-pile { right: 3vw; bottom: 3dvh; height: 18dvh; }
+#menu:has(#room:not([hidden])) #doodles { display: none; } /* the room screen has its own */
 /* the settings screen's own set */
-.d-point { left: 3vw; top: 6vh; height: 34vh; }
-.d-xskull { left: 4vw; top: 46vh; height: 11vh; transform: rotate(-12deg); }
-.d-sad { left: 3vw; bottom: 4vh; height: 28vh; }
-.d-boxer { right: 3vw; top: 6vh; height: 38vh; }
-.d-xbones { right: 7vw; bottom: 8vh; height: 16vh; transform: rotate(8deg); }
+.d-point { left: 3vw; top: 6dvh; height: 34dvh; }
+.d-xskull { left: 4vw; top: 46dvh; height: 11dvh; transform: rotate(-12deg); }
+.d-sad { left: 3vw; bottom: 4dvh; height: 28dvh; }
+.d-boxer { right: 3vw; top: 6dvh; height: 38dvh; }
+.d-xbones { right: 7vw; bottom: 8dvh; height: 16dvh; transform: rotate(8deg); }
 @media (max-aspect-ratio: 4/3) { #doodles, .side { display: none; } }
+@media (max-aspect-ratio: 1/1) { /* a tall window: the card on top, the two sides under it */
+  #room { flex-wrap: wrap; align-content: center; overflow: auto; }
+  #room .panel { order: -1; width: min(420px, 100%); margin: 0 20%; }
+  .squad { height: auto; }
+  .squad img { display: none; }
+}
 /* Death screen: the body on the floor, its ghost bobbing above it */
 #dead img { position: absolute; left: 50%; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
-.d-dead { bottom: 3vh; height: 20vh; transform: translateX(-50%); }
-.d-ghost { bottom: 22vh; height: 13vh; margin-left: 6vh; animation: bob 1.6s ease-in-out infinite alternate; }
-@keyframes bob { to { transform: translateY(-3vh); } }
-.or { display: flex; align-items: center; gap: 10px; font: 20px Bangers, Impact, sans-serif; letter-spacing: 1px; }
+.d-dead { bottom: 3dvh; height: 20dvh; transform: translateX(-50%); }
+.d-ghost { bottom: 22dvh; height: 13dvh; margin-left: 6dvh; animation: bob 1.6s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-3dvh); } }
+.or { display: flex; align-items: center; gap: 10px; font: calc(20 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; }
 .or::before, .or::after { content: ''; flex: 1; border-top: 2px solid #fff4; }
 .row { display: flex; gap: 10px; }
 .row > * { flex: 1; min-width: 0; }
+#pick > *, #loadout > * { flex: 1 1 auto; } /* SHOTGUN needs more room than AR */
 #code { text-transform: uppercase; letter-spacing: 4px; text-align: center; }
 #roomCode { color: #ffc21a; letter-spacing: 3px; }
 #win { color: #ffc21a; }
-#list { background: #0b091099; border-radius: 8px; padding: 6px 0; }
 #dead { z-index: 4; background: radial-gradient(circle, #5a0d1acc, #1a0508ee); }
 #dead .panel { width: min(560px, 94vw); text-align: center; }
-#pick button, #loadout button { font-size: 18px; padding: 6px 2px; white-space: nowrap; }
+#pick button, #loadout button { font-size: calc(19 * var(--m)); padding: calc(8 * var(--m)) 2px; white-space: nowrap; }
 #pick b, #loadout b { display: block; font-size: 13px; opacity: 0.7; } /* the key number sits above the name: every button the same height */
 .touch #pick b, .touch #loadout b { display: none; }
-@media (max-height: 500px) { /* phones held sideways: a compact card */
-  .panel { gap: 6px; width: min(460px, 92vw); }
-  .panel h2 { font-size: 24px; }
-  .panel input, .panel button { padding: 5px 10px; font-size: 18px; }
-  #create, #go { font-size: 22px; }
-  #list { max-height: 22vh; }
-  #logo { max-height: 30vh; }
-}
 /* Pause and settings */
 #play, #settings { background: #120c1ecc; font-size: 18px; }
 #settings { z-index: 20; background: radial-gradient(circle at 50% 35%, #3b2a5c, #120c1e 75%); }
-#resume { background: #ffc21a; color: #16121c; text-shadow: none; font-size: 34px; }
+.panel #resume { background: #ffc21a; color: #16121c; text-shadow: none; font-size: calc(34 * var(--m)); }
 #leave { background: #e8243c; }
-#settings .panel { width: min(520px, 94vw); touch-action: pan-y; }
+#settings .panel { width: min(520px, 94vw); }
 .opt { display: grid; grid-template-columns: 1fr 1.3fr 3em; align-items: center; gap: 8px; margin: 6px 0; text-align: left; font-size: 16px; }
-.opt button { grid-column: span 2; padding: 4px 10px; font-size: 18px; }
+.panel .opt button { grid-column: span 2; padding: 4px 10px; font-size: 18px; }
 .panel .opt input { padding: 0; border: 0; background: none; accent-color: #ffc21a; }
 .opt span { text-align: right; }
 #opts button.on { background: #ffc21a; color: #16121c; text-shadow: none; }
 /* Phones, editing the button layout: every overlay steps aside, the buttons get dashed outlines */
 #editBar {
-  display: none; position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 30; gap: 8px;
+  display: none; position: fixed; top: calc(8px + var(--st)); left: 50%; transform: translateX(-50%); z-index: 30; gap: 8px;
   align-items: center; padding: 6px 10px; background: #1c1626f0; border: 3px solid #0b0910; border-radius: 10px; font-size: 16px;
 }
 #editBar button { font: inherit; padding: 6px 12px; }
@@ -171,5 +205,5 @@ input { user-select: text; -webkit-user-select: text; }
 .editing .overlay { display: none !important; }
 .editing #touch button { outline: 3px dashed #ffc21a; }
 .locked { pointer-events: none; }
-.panel p { margin: 0; font-weight: 400; }
+.panel p { margin: 0; font-weight: 400; font-size: max(13px, 18 * var(--m)); }
 @media (orientation: portrait) { .touch #rotate { display: flex; } }

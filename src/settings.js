@@ -81,13 +81,14 @@ addEventListener('keydown', e => {
 for (const b of document.querySelectorAll('.openSettings')) b.onclick = () => { $('settings').hidden = false; };
 $('done').onclick = () => { $('settings').hidden = true; waiting = null; showKeys(); };
 
-// Phones: in layout editing, drag any button where you like. Positions are kept as shares of the screen.
+// Phones: in layout editing, drag any button where you like. Positions are kept as shares of the screen; style.css
+// (.placed) keeps the whole button on it, whatever its size and shape.
 function placeButtons() {
   for (const b of pad.querySelectorAll('button')) {
     const p = settings.layout[b.id];
-    Object.assign(b.style, p
-      ? { left: p[0] * 100 + 'vw', top: p[1] * 100 + 'vh', right: 'auto', bottom: 'auto', transform: 'translate(-50%, -50%)' }
-      : { left: '', top: '', right: '', bottom: '', transform: '' });
+    b.classList.toggle('placed', !!p);
+    b.style.setProperty('--x', p?.[0] ?? '');
+    b.style.setProperty('--y', p?.[1] ?? '');
   }
 }
 placeButtons();
@@ -99,7 +100,7 @@ pad.addEventListener('pointerdown', e => { if (editing()) { e.stopPropagation();
 pad.addEventListener('pointermove', e => {
   if (!editing()) return;
   e.stopPropagation();
-  if (dragging) { settings.layout[dragging.id] = [e.clientX / innerWidth, e.clientY / innerHeight]; placeButtons(); }
+  if (dragging) { settings.layout[dragging.id] = [e.clientX / pad.clientWidth, e.clientY / pad.clientHeight]; placeButtons(); }
 }, true);
 for (const type of ['pointerup', 'pointercancel']) pad.addEventListener(type, e => { if (editing()) { e.stopPropagation(); dragging = null; save(); } }, true);
 $('layoutDone').onclick = () => document.body.classList.remove('editing');

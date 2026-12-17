@@ -18,9 +18,29 @@ function look(dx, dy, sens) {
   input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - dy * sens));
 }
 
+// Full screen, held in landscape where the browser can. (iPhones can't: there, add the game to the Home Screen.)
 export function goFullscreen() {
-  document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock('landscape')).catch(() => {});
+  document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).then(() => screen.orientation.lock('landscape')).catch(() => {});
 }
+const full = () => !!document.fullscreenElement;
+for (const e of document.querySelectorAll('.full')) e.hidden = !document.fullscreenEnabled;
+$('full').onclick = () => full() ? document.exitFullscreen() : goFullscreen();
+document.addEventListener('fullscreenchange', () => { $('full').textContent = full() ? 'Exit full screen' : 'Full screen'; });
+
+// Phones: a double tap on anything but a button or a field goes full screen, and another one leaves it. In a match it
+// only goes in (a stray back swipe drops you out): leaving on fast taps would happen mid-fight, so ❚❚ has a button.
+const near = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) < 30; // px
+let lastDown = null, lastTap = null; // the last finger down, and the last quick tap
+addEventListener('pointerdown', e => { lastDown = e; }, true);
+addEventListener('pointerup', e => {
+  const quick = e.pointerType === 'touch' && lastDown?.pointerId === e.pointerId && e.timeStamp - lastDown.timeStamp < 300 &&
+    near(lastDown, e) && !e.target.closest('button, input, #gun, #top, .editing');
+  if (quick && lastTap && e.timeStamp - lastTap.timeStamp < 450 && near(lastTap, e)) {
+    lastTap = null;
+    if (!full()) goFullscreen();
+    else if (!e.target.closest('#touch')) document.exitFullscreen();
+  } else lastTap = quick ? e : null;
+}, true);
 
 // The pause screen (Play / Settings / Leave): on PC whenever the mouse is free (Esc frees it), on phones from ❚❚.
 const playPrompt = $('play');
