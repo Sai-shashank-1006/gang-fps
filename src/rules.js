@@ -20,6 +20,9 @@ export const GUNS = {
   pistol:  { dmg: 25, rps: 4,  mag: 12, reload: 1.2, range: 20, kick: 1.5 },                       // 0.75 s
 };
 
+// The headwear to choose from (hats.js draws them).
+export const HATS = ['none', 'straw', 'crown', 'pirate', 'cap', 'beanie', 'cowboy', 'wizard', 'jester'];
+
 // Health after healing: hp is what the last damage left, at time `hurt` (ms); healing starts regenAfter s later.
 export const healed = (hp, hurt, now) =>
   Math.min(RULES.hp, hp + Math.max(0, (now - hurt) / 1000 - RULES.regenAfter) * RULES.regenPerSec);

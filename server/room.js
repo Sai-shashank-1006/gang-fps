@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { RULES, GUNS, healed, baseAt, outside } from '../src/rules.js';
+import { RULES, GUNS, HATS, healed, baseAt, outside } from '../src/rules.js';
 
 const MAX_PLAYERS = 12;
 const TICK_MS = 50; // 20 snapshots a second
@@ -67,7 +67,7 @@ export class Room extends DurableObject {
     if (twin) this.drop(twin, 4011, 'You joined again elsewhere');
     const pc = q.get('pc') === '1';
     const pl = {
-      id: this.nextId++, token, name: (q.get('name') || 'Player').slice(0, 12), pc, team: pickTeam(pc, this.players),
+      id: this.nextId++, token, name: (q.get('name') || 'Player').slice(0, 12), pc, team: pickTeam(pc, this.players), hat: hatOf(q.get('hat')),
       k: 0, d: 0, ...this.gone.get(token), p: null, gun: 'ar', ws, seen: now, active: now,
     };
     this.gone.delete(token);
@@ -110,6 +110,10 @@ export class Room extends DurableObject {
         this.broadcast({ t: 'r', id: pl.id, g: m.g }); // the others see them reload
       }
       else this.hold(pl, m.g);
+    } else if (m.t === 'hat') { // a new hat, any time
+      if (hatOf(m.hat) === pl.hat) return;
+      pl.hat = hatOf(m.hat);
+      this.sendRoom();
     } else if (m.t === 'team' && this.phase !== 'play' && (m.team === 0 || m.team === 1)) {
       pl.team = m.team; // anyone picks their own team between matches
       this.sendRoom();
@@ -236,7 +240,7 @@ export class Room extends DurableObject {
   }
 
   sendRoom() {
-    const players = this.players.map(({ id, name, team, pc, k, d }) => ({ id, name, team, pc, k, d }));
+    const players = this.players.map(({ id, name, team, pc, hat, k, d }) => ({ id, name, team, pc, hat, k, d }));
     this.broadcast({
       t: 'room', host: this.players[0].id, mode: this.mode, phase: this.phase, players,
       left: Math.max(0, this.ends - Date.now()), teams: this.teams, goal: GOAL[this.mode], win: this.win,
@@ -249,6 +253,7 @@ export class Room extends DurableObject {
   }
 }
 
+const hatOf = key => HATS.includes(key) ? key : 'none';
 const magOf = (pl, g) => (pl.mags[g] ??= { left: GUNS[g].mag, reloaded: 0 });
 
 // Starts a reload (an empty mag, or R): full again, but no shot from this gun counts for `reload` seconds.

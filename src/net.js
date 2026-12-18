@@ -8,7 +8,7 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // This tab's id for the server. It survives reloads, and rejoining a match with it gives back your score.
 const TOKEN = (sessionStorage.token ||= Math.random().toString(36).slice(2));
 
-// Kept in sync with the server's 'room' messages. players: [{ id, name, team, pc, k, d }]; host is a player id;
+// Kept in sync with the server's 'room' messages. players: [{ id, name, team, pc, hat, k, d }]; host is a player id;
 // phase: lobby | play | over; left: ms of the match left; teams: TDM team kills; goal: kills to win; win: the result;
 // team: mine.
 export const room = { code: '', myId: 0, host: 0, mode: 'ffa', phase: 'lobby', players: [], left: 0, teams: [0, 0], goal: 20, win: '', team: 0 };
@@ -17,11 +17,11 @@ export const on = {};
 let ws;
 
 // Connects to room `code`, or creates a new room when code is empty. Resolves once the server welcomes us.
-export function join(name, code) {
+export function join(name, code, hat) {
   const create = !code;
   if (create) code = Array.from({ length: 4 }, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
   return new Promise((resolve, reject) => {
-    ws = new WebSocket(`${SERVER}/room/${code}?name=${encodeURIComponent(name)}&pc=${isTouch ? 0 : 1}&token=${TOKEN}${create ? '&create' : ''}`);
+    ws = new WebSocket(`${SERVER}/room/${code}?name=${encodeURIComponent(name)}&pc=${isTouch ? 0 : 1}&hat=${hat}&token=${TOKEN}${create ? '&create' : ''}`);
     ws.onmessage = e => {
       const m = JSON.parse(e.data);
       if (m.t === 'welcome') {
@@ -38,7 +38,7 @@ export function join(name, code) {
       on[m.t]?.(m);
     };
     ws.onclose = e => {
-      if (e.code === 4009) join(name, '').then(resolve, reject); // code taken: pick another
+      if (e.code === 4009) join(name, '', hat).then(resolve, reject); // code taken: pick another
       else if (!room.myId) reject(new Error(e.reason || 'Could not reach the server'));
       else on.lost?.(e.reason);
     };

@@ -159,6 +159,10 @@ export function updateViewModel(dt, now) {
   // Aiming: the whole arm moves so that the gun's sight sits in the middle of the screen, however the arm is posed; it
   // drifts round it a hair's breadth as I breathe and step.
   holder.updateMatrixWorld(true);
+  if (up) { // the breathing tips the gun up and down: not while aiming, so that its front stays out of the sight
+    holder.rotation.x -= (Math.asin(gunAt.getWorldDirection(v).y) - holder.rotation.x) * up;
+    holder.updateMatrixWorld(true);
+  }
   gunAt.localToWorld(sight.set(0, ...ads.at));
   holder.position.x += (Math.sin(now * 0.0011) * 0.0004 + Math.sin(step) * 0.002 * bob - sight.x) * up;
   holder.position.y += (Math.sin(now * 0.0017) * 0.0005 - sight.y) * up;

@@ -1,5 +1,5 @@
-import { BoxGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, Path, Shape, ShapeGeometry, SphereGeometry } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BoxGeometry, ExtrudeGeometry, Mesh, MeshBasicMaterial, Path, Shape, ShapeGeometry, SphereGeometry } from 'three';
+import { colored, merged, part as comicPart } from './comic.js';
 
 // Aiming down sights, gun by gun. Places are in the gun's own metres: y up from the grip, z toward the muzzle.
 // at: [y, z] of the point that goes to the middle of the screen, eye: how far in front of my eye it stops,
@@ -9,7 +9,7 @@ export const ADS = {
   pistol:  { at: [0.117, 0],     eye: 0.27, tilt: 0,     zoom: 1.15, time: 0.14, sight: 'dot' },
   smg:     { at: [0.154, 0.06],  eye: 0.24, tilt: 0,     zoom: 1.2,  time: 0.15, sight: 'dot' },
   ar:      { at: [0.168, 0.07],  eye: 0.25, tilt: 0.04,  zoom: 1.25, time: 0.17, sight: 'dot' },
-  lmg:     { at: [0.178, 0.1],   eye: 0.27, tilt: -0.02, zoom: 1.25, time: 0.21, sight: 'dot' },
+  lmg:     { at: [0.178, 0.1],   eye: 0.27, tilt: 0,     zoom: 1.25, time: 0.21, sight: 'dot' },
   sniper:  { at: [0.155, -0.04], eye: 0.16, tilt: 0,     zoom: 2,    time: 0.2,  sight: 'scope' },
   shotgun: { at: [0.18, 0.478],  eye: 0.8,  tilt: 0.045, zoom: 1,    time: 0.16, sight: '' },
 };
@@ -29,41 +29,10 @@ export function flattenSights(key, geometry) {
   }
 }
 
-const GREY = 0x4a4458, DARK = 0x332e40, RED = 0xe8243c, IVORY = 0xf0e4ce, INK = 0x17141d, GLASS = 0x9fd8ff;
+const GREY = 0x4a4458, DARK = 0x332e40, RED = 0xe8243c, IVORY = 0xf0e4ce, GLASS = 0x9fd8ff;
 const OUTLINE = 0.0028; // m
 
-// One colour (and see-through-ness) on every corner; `lit`: lighter on top, darker below, like the guns' paint.
-function colored(g, hex, alpha = 1, lit = false) {
-  const c = new Color(hex), n = g.attributes.normal, out = [];
-  for (let i = 0; i < n.count; i++) {
-    const k = lit ? 0.9 + 0.5 * Math.max(0, n.getY(i)) - 0.3 * Math.max(0, -n.getY(i)) + 0.1 * n.getX(i) : 1;
-    out.push(c.r * k, c.g * k, c.b * k, alpha);
-  }
-  g.deleteAttribute('uv');
-  return g.setAttribute('color', new Float32BufferAttribute(out, 4));
-}
-
-// A solid part and its comic outline: the same part a little fatter, inside out, in ink.
-function part(g, hex) {
-  if (g.index) g = g.toNonIndexed();
-  const ink = g.clone(), p = ink.attributes.position, n = g.attributes.normal, out = new Map();
-  const spot = i => [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 1e5)).join();
-  for (let i = 0; i < p.count; i++) { // the way out of each corner: between the faces that meet there
-    const k = spot(i), o = out.get(k) ?? out.set(k, [0, 0, 0]).get(k);
-    o[0] += n.getX(i); o[1] += n.getY(i); o[2] += n.getZ(i);
-  }
-  const ways = Array.from({ length: p.count }, (_, i) => out.get(spot(i)));
-  ways.forEach(([x, y, z], i) => {
-    const k = OUTLINE * 1.4 / (Math.hypot(x, y, z) || 1);
-    p.setXYZ(i, p.getX(i) + x * k, p.getY(i) + y * k, p.getZ(i) + z * k);
-  });
-  for (let i = 0; i < p.count; i += 3) { // swapping two corners turns a triangle inside out
-    const [a, b] = [1, 2].map(j => [p.getX(i + j), p.getY(i + j), p.getZ(i + j)]);
-    p.setXYZ(i + 1, ...b);
-    p.setXYZ(i + 2, ...a);
-  }
-  return [colored(g, hex, 1, true), colored(ink, INK)];
-}
+const part = (g, hex) => comicPart(g, hex, OUTLINE);
 const box = (hex, w, h, d, x, y, z) => part(new BoxGeometry(w, h, d).translate(x, y, z), hex);
 
 // Outlines of a window, w and h from its middle to its edges: a circle, or a box with round corners (r).
@@ -82,7 +51,7 @@ function frame(hex, outer, inner, y, z, depth) {
 }
 
 // Glass goes last, so that everything behind it is drawn already.
-const build = (window, ...parts) => mergeGeometries([...(window?.solid ?? []), ...parts.flat(), ...(window?.glass ?? [])]);
+const build = (window, ...parts) => merged([window?.solid ?? [], ...parts, window?.glass ?? []]);
 
 // The optic on each gun's rail, built here from a few simple shapes. The sniper's scope is part of its model.
 const OPTICS = {

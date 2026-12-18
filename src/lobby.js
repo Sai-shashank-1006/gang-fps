@@ -1,6 +1,7 @@
 import { isTouch, goFullscreen } from './input.js';
 import { room, on, join, send, inviteLink } from './net.js';
 import { TEAMS } from './hud.js';
+import { myHat } from './wardrobe.js';
 
 const $ = id => document.getElementById(id);
 const teamBtns = document.querySelectorAll('[data-team]');
@@ -41,7 +42,7 @@ export function startMenu() {
     $('create').disabled = $('join').disabled = true;
     status.textContent = 'Connecting…';
     try {
-      await join(n, roomCode);
+      await join(n, roomCode, myHat);
     } catch (e) {
       status.textContent = e.message;
       $('create').disabled = $('join').disabled = false;

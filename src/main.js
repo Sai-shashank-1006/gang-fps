@@ -9,6 +9,7 @@ import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
 import { initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
 import { room, on, sendPose, nameOf } from './net.js';
 import { startMenu, renderMenu } from './lobby.js';
+import { openWardrobe } from './wardrobe.js';
 import { shots, heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
@@ -18,7 +19,6 @@ import { world as effectsInWorld, updateEffects, muzzleSpot } from './effects.js
 import { showScores, addFeed, setText, mmss } from './hud.js';
 
 const renderer = new WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.autoClear = false; // each frame: clear, the world, clear depth, my arms and gun on top
 document.body.prepend(renderer.domElement);
 
@@ -31,6 +31,8 @@ buildWorld(scene);
 initAvatars(scene);
 scene.add(tracerLines, effectsInWorld.mesh);
 
+openWardrobe(renderer);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   viewCam.aspect = camera.aspect = innerWidth / innerHeight;

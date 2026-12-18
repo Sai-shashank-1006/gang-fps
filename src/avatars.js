@@ -7,6 +7,7 @@ import { MODEL, HOLDS } from './model.js';
 import { gunMesh } from './gunmodels.js';
 import { poof, footDust, world } from './effects.js';
 import { face, reach, turnBy } from './reach.js';
+import { wearHat } from './hats.js';
 
 // Other players: the SkullBonk skeleton (model.js), its legs animated from how they move and the rest of it from the
 // gun they hold, fire and reload, their colour
@@ -107,7 +108,7 @@ function addRemote(id) {
   group.add(model);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], firedAt: 0, dustAt: 0, color: -1, label: null, name: '', enemy: true, alive: false,
+  const r = { id, group, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], firedAt: 0, dustAt: 0, color: -1, label: null, labelUp: 0.6, hat: 'none', name: '', enemy: true, alive: false,
     diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, t0: 0, eye: new Vector3(), from: new Float64Array(7), to: new Float64Array(7) };
   remotes.push(r);
   return r;
@@ -199,6 +200,10 @@ export function syncRemotes(room) {
     paint(r, room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
     r.enemy = room.mode === 'ffa' || p.team !== room.team;
     if (r.name !== p.name) setLabel(r, p.name);
+    if (r.hat !== p.hat) { // their name floats clear of it
+      r.labelUp = Math.max(0.6, wearHat(r.model, p.hat) * SCALE + 0.38);
+      r.hat = p.hat;
+    }
   }
 }
 
@@ -295,7 +300,7 @@ export function updateRemotes(now) {
     const yaw = at(r, 3, k), len = at(r, 6, k);
     r.group.position.set(at(r, 0, k), at(r, 1, k), at(r, 2, k));
     r.group.rotation.y = yaw;
-    r.label.position.y = len + 0.6;
+    r.label.position.y = len + r.labelUp;
     r.eye.copy(r.group.position).y += len;
     r.model.visible = r.group.position.distanceTo(eye) < DRAW_FAR || sees(eye, r.eye);
     r.label.visible = r.alive && r.model.visible && len > 0.75; // crouched or sliding, the name would show over low cover
