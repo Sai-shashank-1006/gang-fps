@@ -59,11 +59,12 @@ canvas { display: block; }
   min-width: 0; min-height: 0; overflow: hidden auto; touch-action: pan-y; box-sizing: border-box; padding-bottom: 6px;
   text-align: left; font-size: max(13px, 17 * var(--m)); background: #0b0910cc; border-radius: 8px;
 }
-.board > div { display: grid; grid-template-columns: 1fr 2em 2em; padding: 1px 10px; }
+.board > div { display: grid; grid-template-columns: 1fr 2em 2em 2.5em; padding: 1px 10px; }
 .board span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board span + span { text-align: right; }
 .board .head { opacity: 0.6; font-size: 0.8em; padding-top: 4px; }
 .board .me { color: #ffc21a; }
+.quick { color: #8dffa6; } .fair { color: #ffc21a; } .slow { color: #ff7b7b; } /* ms: how long a player's moves take to get here */
 .board .team { grid-template-columns: 1fr auto; padding: 2px 10px; font: 1.5em Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 2px 2px 0 #0b0910; }
 .t0 { background: #2f7de1; }
 .t1 { background: #e8243c; }

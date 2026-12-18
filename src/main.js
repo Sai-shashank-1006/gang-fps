@@ -7,12 +7,14 @@ import { updateSky } from './sky.js';
 import { updateScenery } from './scenery.js';
 import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
 import { initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
-import { room, on, sendPose, nameOf } from './net.js';
+import { room, on, nameOf } from './net.js';
+import { syncPeers, delayFrom } from './peers.js';
+import { sendPose } from './pose.js';
 import { startMenu, renderMenu } from './lobby.js';
-import { syncVoice, updateVoice } from './voice.js';
+import { updateVoice } from './voice.js';
 import { chatInMatch } from './chat.js';
 import { openWardrobe, drawStage } from './wardrobe.js';
-import { shots, heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot } from './guns.js';
+import { heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
 import { viewScene, viewCam, updateViewModel, lowerSights, muzzleInWorld } from './viewmodel.js';
@@ -53,8 +55,8 @@ let joinedAs = '', enemyEnd = 0, endsAt = 0;
 on.room = () => {
   syncRemotes(room);
   renderMenu();
-  showScores(room);
-  syncVoice();
+  syncPeers();
+  showScores(room, delayFrom);
   endsAt = performance.now() + room.left;
   enemyEnd = room.mode === 'tdm' ? (room.team ? -1 : 1) : 0; // team 0's base is at the -x end
   const as = room.phase;
@@ -66,13 +68,13 @@ on.room = () => {
   } else document.exitPointerLock();
   joinedAs = as;
 };
-on.s = m => {
-  const now = performance.now();
-  for (const id in m.p) {
-    const r = +id !== room.myId && setRemote(+id, m.p[id], now);
-    if (r) remoteShot(r, now);
-  }
-};
+// Another player's position, over the server or straight from their device, and the shot that came with it.
+function seen(id, a, direct) {
+  const now = performance.now(), r = setRemote(id, a, now, direct);
+  if (r) remoteShot(r, now);
+}
+on.s = m => { for (const id in m.p) if (+id !== room.myId) seen(+id, m.p[id], false); };
+on.pose = (id, a) => seen(id, a, true);
 on.r = m => reloadRemote(m.id, m.g);
 on.hit = m => takeHit(m, performance.now());
 on.kill = m => {
@@ -80,7 +82,7 @@ on.kill = m => {
   addFeed(`${m.k ? nameOf(m.k) + ' ' : ''}[${m.g.toUpperCase()}] ${nameOf(m.v)}`, m.k === room.myId || m.v === room.myId);
   if (m.v === room.myId) die(m, performance.now());
 };
-setInterval(() => alive && room.phase === 'play' && sendPose(shots), 50);
+setInterval(() => room.players.length && showScores(room, delayFrom), 3000); // the delays change
 
 // Add ?fps to the address (before any #CODE) to see the frame rate and how much is drawn.
 const fpsBox = location.search.includes('fps') &&
@@ -101,6 +103,7 @@ renderer.setAnimationLoop(t => {
       updatePose(dt);
       if (isTouch && input.fire && settings.assist) phoneAim(dt);
       fireGun(t, input.fire);
+      sendPose(t);
     }
     updateLife(t);
     setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);

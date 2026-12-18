@@ -39,18 +39,23 @@ export function addFeed(text, mine) {
   setTimeout(() => line.remove(), 6000);
 }
 
-// After every room update: the top bar's score, and the players with their kills and deaths on the two sides of the
-// room screen and of the in-game board.
-export function showScores(room) {
+// After every room update and every few seconds: the top bar's score, and the players with their kills and deaths on the
+// two sides of the room screen and of the in-game board. delayFrom tells how many ms a move of a player takes to get
+// here (peers.js); the top bar shows the average of all, or my own delay to the server while I am alone.
+const colour = ms => ms < 60 ? 'quick' : ms < 140 ? 'fair' : 'slow';
+export function showScores(room, delayFrom) {
   const mine = room.players.find(p => p.id === room.myId)?.k ?? 0;
   const best = Math.max(0, ...room.players.map(p => p.k));
   $('score').textContent = (room.mode === 'tdm' ? `Blue ${room.teams[0]} – ${room.teams[1]} Red` : `You ${mine} · Top ${best}`) + ` · to ${room.goal}`;
-  for (const el of document.querySelectorAll('[data-side]')) fillBoard(el, room, +el.dataset.side);
+  const all = room.players.filter(p => p.id !== room.myId).map(p => delayFrom(p.id)), ms = Math.round(all.length ? all.reduce((a, b) => a + b) / all.length : room.ping);
+  $('delay').textContent = ms ? ` · ${ms} ms` : '';
+  $('delay').className = colour(ms);
+  for (const el of document.querySelectorAll('[data-side]')) fillBoard(el, room, +el.dataset.side, delayFrom);
 }
 
-// One side's rows of name, kills, deaths, most kills first. TDM: Blue on the left (side 0), Red on the right, each
+// One side's rows of name, kills, deaths and delay, most kills first. TDM: Blue on the left (side 0), Red on the right, each
 // under its score. FFA: the better half on the left.
-function fillBoard(el, room, side) {
+function fillBoard(el, room, side, delayFrom) {
   const tdm = room.mode === 'tdm', all = [...room.players].sort((a, b) => b.k - a.k), half = Math.ceil(all.length / 2);
   const players = tdm ? all.filter(p => p.team === side) : side ? all.slice(half) : all.slice(0, half);
   el.textContent = '';
@@ -59,10 +64,14 @@ function fillBoard(el, room, side) {
     const r = el.appendChild(document.createElement('div'));
     r.className = cls;
     for (const c of cells) r.appendChild(document.createElement('span')).textContent = c;
+    return r;
   };
   if (tdm) row('team t' + side, TEAMS[side], room.teams[side]);
-  row('head', '', 'K', 'D');
-  for (const p of players) row(p.id === room.myId ? 'me' : '', p.name, p.k, p.d);
+  row('head', '', 'K', 'D', 'ms');
+  for (const p of players) {
+    const me = p.id === room.myId, ms = me ? 0 : delayFrom(p.id);
+    row(me ? 'me' : '', p.name, p.k, p.d, ms || '').lastChild.className = colour(ms);
+  }
 }
 
 // The in-game board: hold Tab on PC, tap the top bar on a phone.

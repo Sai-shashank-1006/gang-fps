@@ -8,20 +8,18 @@ import { gunMesh } from './gunmodels.js';
 import { poof, footDust, world } from './effects.js';
 import { face, reach, turnBy } from './reach.js';
 import { wearHat } from './hats.js';
+import { newPath, addPose, stopThere, poseNow } from './replay.js';
 
 // Other players: the SkullBonk skeleton (model.js), its legs animated from how they move and the rest of it from the
 // gun they hold, fire and reload, their colour
 // on its bandana, and a name tag. Shots still test the capsule from the bottom ball to the eye, which the model
-// fills: 1.8 m tall, skull centred on the eye. Network state:
-// [x, y, z, yaw, pitch, shots, len, 0], where x, y, z is the bottom ball's centre and len is how far above it the
-// top ball (their eye) is, and the key of the gun they hold, added by the server. Drawn state slides from where it is drawn
-// to the newest network state over INTERP_MS.
-const INTERP_MS = 100;
+// fills: 1.8 m tall, skull centred on the eye. A position of theirs is
+// [x, y, z, yaw, pitch, shots, len, time, gun], where x, y, z is the bottom ball's centre, len is how far above it the
+// top ball (their eye) is, time their own clock and gun the key of the gun they hold. replay.js makes smooth movement of them.
 const DRAW_FAR = 120; // m: players farther away are only drawn while nothing hides them
 const DEATH_MS = 1500; // the death animation shows this long, then the body goes
 const FADE = 0.15; // s to blend from one animation to the next
-const SEND_S = 0.05; // s between a moving player's updates (main.js)
-const SPEED_MS = 200;
+const SPEED_MS = 200; // ms of positions their speed is measured over
 const TUCK_AFTER = 500, DUST_MS = 230; // ms: sprinters tuck the gun away this long after a shot; time between dust puffs
 const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
 const TEAM_COLORS = [0x2f6fff, 0xff4040];
@@ -109,7 +107,7 @@ function addRemote(id) {
   group.visible = false; // until the first position arrives
   scene.add(group);
   const r = { id, group, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], firedAt: 0, dustAt: 0, color: -1, label: null, labelUp: 0.6, hat: 'none', name: '', enemy: true, alive: false,
-    diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, t0: 0, eye: new Vector3(), from: new Float64Array(7), to: new Float64Array(7) };
+    diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, heardAt: 0, eye: new Vector3(), latest: null, path: null };
   remotes.push(r);
   return r;
 }
@@ -177,7 +175,7 @@ function moving(r) {
   if (r.vy > 4) return 'Jump';
   if (r.vy < -4) return 'Fall';
   const still = r.speed < 0.5;
-  if (r.to[6] < 0.75) return still ? 'Crouch_Idle' : 'Crouch_Walk';
+  if (r.latest[6] < 0.75) return still ? 'Crouch_Idle' : 'Crouch_Walk';
   return still ? r.gun.userData.key + '_hold_legs' : r.speed < 4 ? 'Walk' : r.speed < 6.9 ? 'Run' : 'Sprint';
 }
 
@@ -213,34 +211,33 @@ export function hideRemote(id) {
   if (!r || !r.alive) return;
   r.alive = false;
   r.diedAt = performance.now();
+  stopThere(r.path);
   r.poofs = [];
   play(r, 'top', '');
   act(r, 'aim_idle').fadeOut(FADE);
   play(r, 'legs', 'Death');
 }
 
-// A new network state: slide toward it from where the avatar is drawn now (or start there if it was hidden).
-// Returns the avatar if its shot count went up, so the caller can draw the shot.
-export function setRemote(id, a, now) {
+// A position of theirs, over the server or straight from their device (direct). Returns the avatar if its shot count
+// went up, so the caller can draw the shot. Only the server knows who is alive, so only it brings back the dead.
+export function setRemote(id, a, now, direct) {
   const r = remotes.find(r => r.id === id);
-  if (!r) return null;
-  const shown = r.alive, fired = shown && a[5] !== r.shots;
+  if (!r || (direct && !r.alive)) return null;
+  a[7] ||= now; // their page is an older one, which sends no time
+  const shown = r.alive, old = r.latest, fired = shown && a[5] !== r.shots;
+  if (!shown) r.path = newPath();
+  if (!addPose(r.path, a, now)) return null; // it came the other way already
+  r.latest = a;
   const reloading = r.top.endsWith('_reload') && act(r, r.top), early = reloading && reloading.time < reloading.getClip().duration / 2;
-  r.vy = shown ? (a[1] - r.to[1]) / SEND_S : 0;
-  // Speed over at least SPEED_MS of updates: from one update to the next, timing jitters too much.
-  if (!shown || now - r.wt >= SPEED_MS) {
-    r.speed = shown ? Math.hypot(a[0] - r.wx, a[2] - r.wz) / ((now - r.wt) / 1000) : 0;
-    r.wx = a[0]; r.wz = a[2]; r.wt = now;
-  }
-  const k = progress(r, now);
-  for (let i = 0; i < 7; i++) {
-    r.from[i] = shown ? at(r, i, k) : a[i];
-    r.to[i] = a[i];
+  r.vy = shown ? (a[1] - old[1]) / Math.min(0.05, (a[7] - old[7]) / 1000) : 0; // at most 0.05 s: before that they stood still
+  if (!shown || a[7] - r.wt >= SPEED_MS) {
+    r.speed = shown ? Math.hypot(a[0] - r.wx, a[2] - r.wz) / ((a[7] - r.wt) / 1000) : 0;
+    r.wx = a[0]; r.wz = a[2]; r.wt = a[7];
   }
   r.shots = a[5];
   const draws = a[8] && a[8] !== r.gun.userData.key && GUNS[a[8]]; // an older server sends no gun: they keep the AR
   if (draws) gunMesh(a[8], r.gun);
-  r.t0 = now;
+  r.heardAt = now;
   r.alive = r.group.visible = true;
   if (!shown) { // back from the dead: start afresh
     r.mixer.stopAllAction();
@@ -257,9 +254,6 @@ export function setRemote(id, a, now) {
   if (fired && !early) act(r, r.gun.userData.key + '_shoot').reset().play();
   return fired ? r : null;
 }
-
-const progress = (r, now) => Math.min(1, (now - r.t0) / INTERP_MS);
-const at = (r, i, k) => r.from[i] + (r.to[i] - r.from[i]) * k;
 
 function disposeLabel(r) {
   if (!r.label) return;
@@ -289,16 +283,18 @@ function setLabel(r, name) {
 
 // Every frame: place and animate each avatar, and set its eye (the top of its hitbox, for shots and aim assist).
 // r.alive: can be shot. group.visible: alive or still falling over. model.visible (the body) and the label: drawn.
+const drawn = new Float64Array(7);
 export function updateRemotes(now) {
   const dt = Math.min(0.1, (now - lastNow) / 1000);
   lastNow = now;
   for (let i = 0; i < remotes.length; i++) {
-    const r = remotes[i], k = progress(r, now);
+    const r = remotes[i];
     if (!r.alive && now - r.diedAt > DEATH_MS) r.group.visible = false;
     if (!r.group.visible) continue;
-    if (r.alive && now - r.t0 > 150) { r.speed = r.vy = 0; play(r, 'legs', moving(r)); } // standing still sends nothing
-    const yaw = at(r, 3, k), len = at(r, 6, k);
-    r.group.position.set(at(r, 0, k), at(r, 1, k), at(r, 2, k));
+    if (r.alive && now - r.heardAt > 150) { r.speed = r.vy = 0; play(r, 'legs', moving(r)); } // standing still sends nothing
+    poseNow(r.path, now, drawn);
+    const [x, y, z, yaw, , , len] = drawn;
+    r.group.position.set(x, y, z);
     r.group.rotation.y = yaw;
     r.label.position.y = len + r.labelUp;
     r.eye.copy(r.group.position).y += len;

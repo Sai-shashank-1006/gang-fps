@@ -109,7 +109,7 @@ function shoot(g, now) {
 // Someone else fired: a flash at the gun in their hand, a tracer from their eye along their aim, sparks on the wall.
 export function remoteShot(r, now) {
   muzzleFlash(world, r.gun.localToWorld(muzzle.copy(GUN_MODELS[r.gun.userData.key].muzzle)), 0.3);
-  aim(r.eye, r.to[3], r.to[4], 0);
+  aim(r.eye, r.latest[3], r.latest[4], 0);
   tracer(ray.origin, ray.at(wallDist(), end), now);
   if (wall) impact(end, wall.triangle.getNormal(toEnemy));
 }

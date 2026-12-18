@@ -2,8 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { RULES, GUNS, HATS, healed, baseAt, outside, canTalk } from '../src/rules.js';
 
 const MAX_PLAYERS = 12;
-const TICK_MS = 50; // 20 snapshots a second
-const SILENT_MS = 65000; // clients send a keepalive every 30 s; silence means the connection died without closing
+const TICK_MS = 250; // how often the room looks for players who have gone, and at the match clock
+const SILENT_MS = 65000; // clients say something every 3 s (a hidden tab every minute); silence means the connection died without closing
 const IDLE_MS = 60000; // a minute of a match without moving, turning or firing gets you kicked
 const LAG_MS = 250; // the network bunches shots up, so one may arrive this much sooner than its gun could fire it
 const CHAT_MS = 400, CHAT_MAX = 100; // at most one chat line in this time, and its most letters
@@ -16,7 +16,10 @@ export default {
   fetch(req, env) {
     const code = new URL(req.url).pathname.match(/^\/room\/([A-Z0-9]{4})$/)?.[1];
     if (!code || req.headers.get('Upgrade') !== 'websocket') return new Response('Not found', { status: 404 });
-    return env.ROOMS.getByName(code).fetch(req);
+    // A room runs where its first visitor opened it, and nowhere in India can. The nearest place is Singapore, but left to
+    // itself Cloudflare now and then picks Marseille or Osaka.
+    const near = req.cf?.country === 'IN' ? { locationHint: 'apac-se' } : {};
+    return env.ROOMS.getByName(code, near).fetch(req);
   },
 };
 
@@ -28,7 +31,7 @@ function pickTeam(pc, list) {
   return d > 0 ? 1 : d < 0 ? 0 : Math.round(Math.random());
 }
 
-// One room: relays positions, and owns the host, mode, phase, teams, health, scores and match clock.
+// One room: passes positions on, and owns the host, mode, phase, teams, health, scores and match clock.
 // players[0] is the host. Phases: lobby → play → over → play (host restarts) …
 // Each device moves its own player and says what its shots hit; the server checks every shot against the gun
 // table, deals the damage and decides who dies.
@@ -37,7 +40,6 @@ export class Room extends DurableObject {
   mode = 'ffa';
   phase = 'lobby';
   nextId = 1;
-  dirty = false;
   timer = 0;
   teams = [0, 0]; // team kills, TDM
   ends = 0; // when the match clock runs out
@@ -78,7 +80,7 @@ export class Room extends DurableObject {
     ws.addEventListener('message', e => this.onMessage(pl, e.data));
     ws.addEventListener('close', () => this.remove(pl));
     this.sendRoom();
-    this.dirty = true; // the newcomer needs everyone's position
+    sendTo(pl, JSON.stringify({ t: 's', p: Object.fromEntries(this.players.filter(p => p.p).map(p => [p.id, p.p])) })); // where everyone is
   }
 
   // A player left or was dropped: keep their score in case they rejoin.
@@ -110,14 +112,15 @@ export class Room extends DurableObject {
         reload(magOf(pl, m.g), GUNS[m.g], now);
         this.broadcast({ t: 'r', id: pl.id, g: m.g }); // the others see them reload
       }
-      else this.hold(pl, m.g);
-    } else if (m.t === 'c') this.say(pl, m.s, now);
-    else if (m.t === 'v') { // two players' browsers setting up voice chat with each other
+      else pl.gun = m.g; // only for drawing it, with their next position: shots name their own gun
+    } else if (m.t === 'k') sendTo(pl, '{"t":"k"}'); // they measure how long the answer takes
+    else if (m.t === 'c') this.say(pl, m.s, now);
+    else if (m.t === 'v') { // two players' devices setting up a straight line between them, for positions and voices
       const to = this.players.find(p => p.id === m.to);
-      if (to && to !== pl && canTalk(this, pl, to)) sendTo(to, JSON.stringify({ t: 'v', from: pl.id, d: m.d }));
+      if (to && to !== pl) sendTo(to, JSON.stringify({ t: 'v', from: pl.id, d: m.d }));
     } else if (m.t === 'mic') {
       if (pl.mic) return;
-      pl.mic = true; // they have switched their microphone on: the others connect to them
+      pl.mic = true; // they have switched their microphone on: the others listen to them
       this.sendRoom();
     } else if (m.t === 'team' && this.phase !== 'play' && (m.team === 0 || m.team === 1)) {
       pl.team = m.team; // anyone picks their own team between matches
@@ -141,7 +144,8 @@ export class Room extends DurableObject {
     for (const p of this.players) if (canTalk(this, pl, p)) sendTo(p, line);
   }
 
-  // A new position. The dead stay hidden until their respawn time is up; leaving the map counts as a death.
+  // A new position, passed on at once: waiting to send several together would only add delay. The dead stay hidden until
+  // their respawn time is up; leaving the map counts as a death.
   move(pl, p, now) {
     if (!Array.isArray(p) || p.length !== 8 || !p.every(Number.isFinite)) return;
     if (pl.dead) {
@@ -149,15 +153,9 @@ export class Room extends DurableObject {
       this.spawn(pl, now);
     }
     pl.p = p;
-    p[8] = pl.gun; // passed on with the position, so others draw the gun in their hand
-    this.dirty = true;
+    p[8] = pl.gun; // so others draw the gun in their hand
+    this.broadcast({ t: 's', p: { [pl.id]: p } }, pl);
     if (outside(p[0], p[1], p[2])) this.kill(pl, null, 'out');
-  }
-
-  // The gun they switched to: only for drawing it, shots name their own gun.
-  hold(pl, g) {
-    pl.gun = g;
-    if (pl.p) { pl.p[8] = g; this.dirty = true; }
   }
 
   // Alive with full health, full magazines and the spawn shield.
@@ -207,7 +205,7 @@ export class Room extends DurableObject {
   kill(v, killer, g) {
     v.dead = Date.now();
     v.d++;
-    v.p = null; // left out of snapshots until it respawns
+    v.p = null; // nowhere until they respawn
     if (killer) { killer.k++; this.teams[killer.team]++; }
     this.broadcast({ t: 'kill', k: killer ? killer.id : 0, v: v.id, g });
     if (killer && (this.mode === 'tdm' ? this.teams[killer.team] : killer.k) >= GOAL[this.mode]) this.end();
@@ -247,11 +245,6 @@ export class Room extends DurableObject {
     for (const pl of this.players.filter(p => now - p.seen > SILENT_MS)) this.drop(pl, 4008, 'Timed out');
     if (this.phase === 'play') for (const pl of this.players.filter(p => now - p.active > IDLE_MS)) this.drop(pl, 4010, 'Kicked for being idle');
     if (this.phase === 'play' && now >= this.ends && this.players.length) this.end();
-    if (!this.dirty) return;
-    this.dirty = false;
-    const p = {};
-    for (const pl of this.players) if (pl.p) p[pl.id] = pl.p;
-    this.broadcast({ t: 's', p });
   }
 
   sendRoom() {
@@ -262,9 +255,9 @@ export class Room extends DurableObject {
     });
   }
 
-  broadcast(m) {
+  broadcast(m, except) {
     const s = JSON.stringify(m);
-    for (const p of this.players) sendTo(p, s);
+    for (const p of this.players) if (p !== except) sendTo(p, s);
   }
 }
 
