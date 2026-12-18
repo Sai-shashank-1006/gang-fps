@@ -1,12 +1,14 @@
-import { MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3, Quaternion, AnimationMixer, LoopOnce, NearestFilter, SRGBColorSpace } from 'three';
+import { MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3, AnimationMixer, AnimationClip, AnimationUtils, Box3, Matrix4, LoopOnce, NearestFilter, SRGBColorSpace } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { eye, RADIUS, STAND, CROUCH } from './player.js';
+import { eye, RADIUS } from './player.js';
 import { GUNS } from './rules.js';
 import { sees } from './world.js';
-import { MODEL } from './model.js';
+import { MODEL, HOLDS } from './model.js';
 import { gunMesh } from './gunmodels.js';
+import { poof, world } from './effects.js';
 
-// Other players: the SkullBonk skeleton (model.js) animated from how they move, tilted when they lean, their colour
+// Other players: the SkullBonk skeleton (model.js), its legs animated from how they move and the rest of it from the
+// gun they hold, fire and reload, tilted when they lean, their colour
 // on its bandana, and a name tag. Shots still test the capsule from the bottom ball to the eye, which the model
 // fills: 1.8 m tall, skull centred on the eye. Network state:
 // [x, y, z, yaw, pitch, shots, len, lean], where x, y, z is the bottom ball's centre and len / lean place the top
@@ -24,24 +26,33 @@ const ATLAS = MODEL.scene.getObjectByProperty('isMesh', true).material.map.image
 const BANDANA = 16; // x of the bandana's swatch
 const SCALE = 1.8 / 1.62; // the model is 1.62 m tall
 
-// Where a gun sits in the right hand, worked out once from the Idle pose: grip in the palm, muzzle to the front
-// (the model and the guns both face +z), real size. Parented to the hand bone, it swings with the arm.
-const GRIP = (() => {
-  const mixer = new AnimationMixer(MODEL.scene);
-  mixer.clipAction(MODEL.animations.find(c => c.name === 'SB_Idle')).play();
-  mixer.update(0);
-  MODEL.scene.updateMatrixWorld(true);
-  const hand = MODEL.scene.getObjectByName('hand_r');
-  const palm = hand.worldToLocal(MODEL.scene.getObjectByName('middle_01_r').getWorldPosition(new Vector3())).multiplyScalar(0.6);
-  const quaternion = hand.getWorldQuaternion(new Quaternion()).invert();
-  const scale = 1 / hand.getWorldScale(new Vector3()).x;
-  mixer.stopAllAction();
-  mixer.uncacheRoot(MODEL.scene);
-  return { palm, quaternion, scale };
+// The animations by name. Two play at once: one for the legs, from how they move ('Walk', or 'ar_hold_legs': standing
+// with that gun), and one for everything above them ('ar_hold', 'ar_reload'). Shots, breathing and drawing a gun are
+// added on top of both. Only Death moves the whole body.
+const LEGS = /^(root|pelvis|thigh|calf|foot|ball)/;
+const part = (clip, legs) => new AnimationClip(clip.name + (legs ? '_legs' : ''), clip.duration, clip.tracks.filter(t => LEGS.test(t.name) === legs));
+const CLIPS = {};
+for (const clip of MODEL.animations) CLIPS[clip.name.slice(3)] = clip.name === 'SB_Death' ? clip : part(clip, true); // SB_Walk → Walk
+for (const clip of HOLDS) {
+  const name = clip.name.slice(3).toLowerCase(); // TP_AR_Hold → ar_hold
+  if (/hold|reload/.test(name)) {
+    CLIPS[name] = part(clip, false);
+    CLIPS[name + '_legs'] = part(clip, true);
+  } else CLIPS[name] = AnimationUtils.makeClipAdditive(clip.clone(), name === 'weapon_equip' ? 15 : 0, clip, 30); // what it adds to a hold; a copy, as clips share their numbers
+}
+const ONCE = /Jump|Death|shoot|reload|equip/, STAYS = /Jump|Death|reload/; // played once; and of those, kept at the last frame
+// When the gun goes and comes back in a purple poof, in seconds of its reload clip.
+const POOFS = { pistol: [0.2, 0.6], smg: [0.23, 0.67], ar: [0.23, 0.67], lmg: [0.33, 0.93], dmr: [0.27, 0.77], shotgun: [0.3, 0.83] };
+// The middle of the skull as its head bone sees it: the middle of the box round every point that bone moves.
+const SKULL = (() => {
+  const mesh = MODEL.scene.getObjectByProperty('isSkinnedMesh', true), { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+  const head = mesh.skeleton.bones.findIndex(b => b.name === 'head'), box = new Box3(), p = new Vector3();
+  for (let i = 0; i < position.count; i++) {
+    if (skinIndex.getX(i) !== head || skinWeight.getX(i) < 0.9) continue;
+    box.expandByPoint(p.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix).applyMatrix4(mesh.skeleton.boneInverses[head]));
+  }
+  return box.getCenter(new Vector3());
 })();
-// The drawn model in metres: its head bone above the feet in the standing and the crouching animations, the skull's
-// centre above that bone, and how far in front of the feet the crouching animations hold the skull.
-const HEAD_UP = 1.15, HEAD_DOWN = 0.94, SKULL = 0.3, SKULL_AHEAD = 0.2;
 export const remotes = [];
 let scene, lastNow = 0;
 
@@ -59,22 +70,18 @@ function addRemote(id) {
   model.traverse(o => { if (o.isMesh) o.material = mat; });
   model.scale.setScalar(SCALE);
   const gun = gunMesh('ar');
-  gun.position.copy(GRIP.palm);
-  gun.quaternion.copy(GRIP.quaternion);
-  gun.scale.setScalar(GRIP.scale / SCALE); // real size, whatever the model's own scale
-  model.getObjectByName('hand_r').add(gun);
+  model.getObjectByName('weapon_r').add(gun);
+  model.getObjectByName('head').matrixAutoUpdate = false; // fitToHitbox sets it
   model.rotation.y = Math.PI; // it faces +z; yaw 0 looks down -z
   model.position.y = -0.35; // feet below the bottom ball's centre
-  const mixer = new AnimationMixer(model), acts = {};
-  for (const clip of MODEL.animations) acts[clip.name.slice(3)] = mixer.clipAction(clip); // SB_Idle → Idle
-  for (const once of [acts.Jump, acts.Death]) { once.setLoop(LoopOnce); once.clampWhenFinished = true; }
+  const mixer = new AnimationMixer(model);
   const group = new Group(); // at the bottom ball, turned to their yaw
   const tilt = new Group(); // leans around the bottom ball
   tilt.add(model);
   group.add(tilt);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, tilt, model, head: model.getObjectByName('head'), mat, map, mixer, acts, gun, anim: '', color: -1, label: null, name: '', enemy: true, alive: false,
+  const r = { id, group, tilt, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], color: -1, label: null, name: '', enemy: true, alive: false,
     diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, t0: 0, eye: new Vector3(), from: new Float64Array(8), to: new Float64Array(8) };
   remotes.push(r);
   return r;
@@ -91,12 +98,51 @@ function paint(r, color) {
   r.color = color;
 }
 
-// Cross-fades to the named animation unless it is already playing.
-function play(r, name) {
-  if (r.anim === name) return;
-  r.acts[r.anim]?.fadeOut(FADE);
-  r.acts[name].reset().fadeIn(FADE).play();
-  r.anim = name;
+// The named animation on this player, ready to play.
+function act(r, name) {
+  const a = r.mixer.clipAction(CLIPS[name]);
+  if (ONCE.test(name)) a.setLoop(LoopOnce, 1);
+  a.clampWhenFinished = STAYS.test(name);
+  return a;
+}
+
+// Cross-fades the legs or the top ('' = nothing) to the named animation unless it is already playing.
+function play(r, layer, name) {
+  const old = r[layer];
+  if (old === name) return;
+  if (old) act(r, old).fadeOut(FADE);
+  if (name) act(r, name).reset().play();
+  if (name && old) act(r, name).fadeIn(FADE);
+  r[layer] = name;
+}
+
+// Back to just holding their gun, also from a reload that was cut short.
+function hold(r) {
+  r.poofs = [];
+  play(r, 'top', r.gun.userData.key + '_hold');
+}
+
+// They started reloading gun `key`: the pack's clip, stretched to the gun's real reload time. The news can overtake
+// their latest position, so the gun comes with it.
+export function reloadRemote(id, key) {
+  const r = remotes.find(r => r.id === id);
+  if (!r || !r.alive) return;
+  gunMesh(key, r.gun);
+  hold(r);
+  act(r, key + '_shoot').stop();
+  play(r, 'top', key + '_reload');
+  const a = act(r, r.top);
+  a.timeScale = a.getClip().duration / GUNS[key].reload;
+  r.poofs = [...POOFS[key]];
+}
+
+// A poof round their gun (its own spot is the grip, so a little ahead of that).
+const at3 = new Vector3();
+function poofAt(r) {
+  r.gun.getWorldPosition(at3);
+  at3.x -= Math.sin(r.group.rotation.y) * 0.15;
+  at3.z -= Math.cos(r.group.rotation.y) * 0.15;
+  poof(at3, r.gun.userData.key === 'pistol' ? 1.6 : 2.6, world);
 }
 
 // The animation for how they move: speeds in m/s (walking tops out at 6.25, sprinting at 8.75).
@@ -105,7 +151,7 @@ function moving(r) {
   if (r.vy < -4) return 'Fall';
   const still = r.speed < 0.5;
   if (r.to[6] < 0.75) return still ? 'Crouch_Idle' : 'Crouch_Walk';
-  return still ? 'Idle' : r.speed < 4 ? 'Walk' : r.speed < 7.5 ? 'Run' : 'Sprint';
+  return still ? r.gun.userData.key + '_hold_legs' : r.speed < 4 ? 'Walk' : r.speed < 7.5 ? 'Run' : 'Sprint';
 }
 
 function removeAt(i) {
@@ -136,7 +182,10 @@ export function hideRemote(id) {
   if (!r || !r.alive) return;
   r.alive = false;
   r.diedAt = performance.now();
-  play(r, 'Death');
+  r.poofs = [];
+  play(r, 'top', '');
+  act(r, 'aim_idle').fadeOut(FADE);
+  play(r, 'legs', 'Death');
 }
 
 // A new network state: slide toward it from where the avatar is drawn now (or start there if it was hidden).
@@ -145,6 +194,7 @@ export function setRemote(id, a, now) {
   const r = remotes.find(r => r.id === id);
   if (!r) return null;
   const shown = r.alive, fired = shown && a[5] !== r.shots;
+  const reloading = r.top.endsWith('_reload') && act(r, r.top), early = reloading && reloading.time < reloading.getClip().duration / 2;
   r.vy = shown ? (a[1] - r.to[1]) / SEND_S : 0;
   // Speed over at least SPEED_MS of updates: from one update to the next, timing jitters too much.
   if (!shown || now - r.wt >= SPEED_MS) {
@@ -157,10 +207,22 @@ export function setRemote(id, a, now) {
     r.to[i] = a[i];
   }
   r.shots = a[5];
-  if (a[8] && a[8] !== r.gun.userData.key && GUNS[a[8]]) gunMesh(a[8], r.gun); // an older server sends no gun: they keep the AR
+  const draws = a[8] && a[8] !== r.gun.userData.key && GUNS[a[8]]; // an older server sends no gun: they keep the AR
+  if (draws) gunMesh(a[8], r.gun);
   r.t0 = now;
   r.alive = r.group.visible = true;
-  play(r, moving(r));
+  if (!shown) { // back from the dead: start afresh
+    r.mixer.stopAllAction();
+    r.legs = r.top = '';
+    act(r, 'aim_idle').reset().play();
+  }
+  play(r, 'legs', moving(r));
+  if (!shown || draws || (fired && !early)) hold(r); // early: the shot that emptied the mag, arriving after the reload's news
+  if (shown && draws) {
+    act(r, 'weapon_equip').reset().play();
+    poofAt(r);
+  }
+  if (fired && !early) act(r, r.gun.userData.key + '_shoot').reset().play();
   return fired ? r : null;
 }
 
@@ -202,7 +264,7 @@ export function updateRemotes(now) {
     const r = remotes[i], k = progress(r, now);
     if (!r.alive && now - r.diedAt > DEATH_MS) r.group.visible = false;
     if (!r.group.visible) continue;
-    if (r.alive && now - r.t0 > 150) { r.speed = r.vy = 0; play(r, moving(r)); } // standing still sends nothing
+    if (r.alive && now - r.t0 > 150) { r.speed = r.vy = 0; play(r, 'legs', moving(r)); } // standing still sends nothing
     const yaw = at(r, 3, k), len = at(r, 6, k), lean = at(r, 7, k);
     r.group.position.set(at(r, 0, k), at(r, 1, k), at(r, 2, k));
     r.group.rotation.y = yaw;
@@ -213,17 +275,33 @@ export function updateRemotes(now) {
     r.label.visible = r.alive && r.tilt.visible && len > 0.75; // crouched or sliding, the name would show over low cover
     if (!r.tilt.visible) continue;
     r.mixer.update(dt);
-    fitToHitbox(r, r.alive ? len : STAND, r.alive ? lean : 0); // the dead fall over at full size
+    if (r.top.endsWith('_reload')) {
+      const a = act(r, r.top);
+      if (a.time >= r.poofs[0]) { r.poofs.shift(); poofAt(r); }
+      if (!a.isRunning()) hold(r);
+    }
+    fitToHitbox(r, len, lean);
   }
 }
 
-// What you see is what you can hit: puts the skull on their eye, the top of the hitbox. The crouching animations
-// lower it by only 0.2 m while the eye drops 0.7 m, which left most of the skull above the hitbox and showing over
-// low cover. So the body under the skull is squashed until it fits; the skull keeps its size.
+// What you see is what you can hit: puts the skull on their eye, the top of the hitbox, whatever the animations do with
+// it. They lower it by only 0.2 m in a crouch while the eye drops 0.7 m, so the body under the skull is squashed until
+// it fits; the skull keeps its size. The dead fall over at full size.
+const body = new Matrix4(), head = new Matrix4(), unsquash = new Matrix4(), neck = new Vector3(), skull = new Vector3();
 function fitToHitbox(r, len, lean) {
-  const crouch = (STAND - len) / (STAND - CROUCH);
-  const squash = (RADIUS + Math.hypot(len, lean) - SKULL) / (HEAD_UP + (HEAD_DOWN - HEAD_UP) * crouch);
+  body.identity(); // from the bone the head sits on to the whole model
+  for (let o = r.head.parent; o !== r.model; o = o.parent) {
+    o.updateMatrix();
+    body.premultiply(o.matrix);
+  }
+  head.compose(r.head.position, r.head.quaternion, r.head.scale).premultiply(body); // the head as animated
+  neck.setFromMatrixPosition(head).multiplyScalar(SCALE); // above the feet and ahead of them, in metres
+  skull.copy(SKULL).applyMatrix4(head).multiplyScalar(SCALE);
+  const squash = r.alive ? (RADIUS + Math.hypot(len, lean) - (skull.y - neck.y)) / neck.y : 1;
   r.model.scale.y = SCALE * squash;
-  r.model.position.z = SKULL_AHEAD * crouch; // it faces -z in its group: back over the feet
-  r.head.scale.y = 1 / squash;
+  r.model.position.x = r.alive ? skull.x : 0; // the model is turned round in its group, so this moves it back
+  r.model.position.z = r.alive ? skull.z : 0;
+  head.elements[13] *= squash; // down with the body, but its shape undoes the body's squash
+  r.head.matrix.copy(body).invert().multiply(unsquash.makeScale(1, 1 / squash, 1)).multiply(head);
+  r.head.matrixWorldNeedsUpdate = true;
 }

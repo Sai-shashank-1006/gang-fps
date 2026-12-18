@@ -127,15 +127,15 @@ export function impact(at, normal, bone = false) {
   world.add(bone ? CELL.star : CELL.dust, p, { way: n.clone().multiplyScalar(0.4 * k).toArray(), size: (bone ? 0.12 : 0.14) * k, grow: (bone ? 0.22 : 0.45) * k, life: 0.4, spin: rand(-3, 3), color: bone ? 0xffffff : 0xb7aecb, alpha: bone ? 1 : 0.8 });
 }
 
-// The purple poof round my gun at `at` (view space): clouds burst out, and stars, sparkles and little skulls fly off.
-export function poof(at, size = 1) {
+// The purple poof round a gun at `at`, mine (view space) or someone else's (pool: world): clouds burst out, and stars, sparkles and little skulls fly off.
+export function poof(at, size = 1, pool = view) {
   for (let i = 0; i < 7; i++) {
     const p = out.set(rand(-1, 1), rand(-0.7, 0.9), rand(-0.6, 0.6)).multiplyScalar(0.06 * size).add(at);
-    view.add(CELL.puff, p, { way: [p.x - at.x, p.y - at.y + 0.02, 0].map(v => v * 2.5), size: rand(0.07, 0.11) * size, grow: rand(0.17, 0.24) * size, life: rand(0.42, 0.55), drag: 4, spin: rand(-1.5, 1.5), delay: i * 0.012, fade: 0.4 });
+    pool.add(CELL.puff, p, { way: [p.x - at.x, p.y - at.y + 0.02, 0].map(v => v * 2.5), size: rand(0.07, 0.11) * size, grow: rand(0.17, 0.24) * size, life: rand(0.42, 0.55), drag: 4, spin: rand(-1.5, 1.5), delay: i * 0.012, fade: 0.4 });
   }
   for (let i = 0; i < 9; i++) {
     const a = rand(0, 6.3), cell = [CELL.star, CELL.sparkle, CELL.star, CELL.skull][i % 4];
-    view.add(cell, at, { way: [Math.cos(a) * rand(0.45, 0.75) * size, Math.sin(a) * rand(0.35, 0.6) * size + 0.25, 0], size: rand(0.022, 0.034) * size * (cell === CELL.skull ? 1.4 : 1), life: rand(0.5, 0.7), fall: 1.2, drag: 2.2, spin: cell === CELL.skull ? rand(-4, 4) : rand(-9, 9), delay: 0.05 + i * 0.01, color: cell === CELL.sparkle ? 0xfff6d8 : 0xffffff, fade: 0.35 });
+    pool.add(cell, at, { way: [Math.cos(a) * rand(0.45, 0.75) * size, Math.sin(a) * rand(0.35, 0.6) * size + 0.25, pool === world ? rand(-0.6, 0.6) * size : 0], size: rand(0.022, 0.034) * size * (cell === CELL.skull ? 1.4 : 1), life: rand(0.5, 0.7), fall: 1.2, drag: 2.2, spin: cell === CELL.skull ? rand(-4, 4) : rand(-9, 9), delay: 0.05 + i * 0.01, color: cell === CELL.sparkle ? 0xfff6d8 : 0xffffff, fade: 0.35 });
   }
 }
 

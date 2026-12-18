@@ -12,7 +12,7 @@ const TOKEN = (sessionStorage.token ||= Math.random().toString(36).slice(2));
 // phase: lobby | play | over; left: ms of the match left; teams: TDM team kills; goal: kills to win; win: the result;
 // team: mine.
 export const room = { code: '', myId: 0, host: 0, mode: 'ffa', phase: 'lobby', players: [], left: 0, teams: [0, 0], goal: 20, win: '', team: 0 };
-// Handlers by message type: room, s (positions), hit, kill, and lost (with the server's reason) when the connection drops.
+// Handlers by message type: room, s (positions), r (someone reloads), hit, kill, and lost (with the server's reason) when the connection drops.
 export const on = {};
 let ws;
 

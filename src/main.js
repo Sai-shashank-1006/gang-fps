@@ -6,7 +6,7 @@ import { buildWorld, SPAWNS } from './world.js';
 import { updateSky } from './sky.js';
 import { updateScenery } from './scenery.js';
 import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
-import { initAvatars, syncRemotes, setRemote, hideRemote, updateRemotes } from './avatars.js';
+import { initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
 import { room, on, sendPose, nameOf } from './net.js';
 import { startMenu, renderMenu } from './lobby.js';
 import { shots, heldGun, fireGun, phoneAim, remoteShot } from './guns.js';
@@ -65,6 +65,7 @@ on.s = m => {
     if (r) remoteShot(r, now);
   }
 };
+on.r = m => reloadRemote(m.id, m.g);
 on.hit = m => takeHit(m, performance.now());
 on.kill = m => {
   hideRemote(m.v);

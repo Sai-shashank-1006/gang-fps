@@ -44,12 +44,10 @@ export function refill() {
   switchGun(0);
 }
 
-// R, or the phone's R button: empties the mag so fireGun reloads it, and tells the server, which refuses this
-// gun's shots until the reload is done.
+// R, or the phone's R button: empties the mag, so fireGun reloads it.
 export function reload() {
   if (!ammo[slot] || ammo[slot] === heldGun().mag) return; // already reloading, or full
   ammo[slot] = 0;
-  send({ t: 'r', g: loadout[slot] });
   showAmmo();
 }
 addEventListener('keydown', e => e.code === settings.keys.reload && e.target.tagName !== 'INPUT' && reload());
@@ -67,7 +65,10 @@ export function switchGun(s = 1 - slot) {
 export function fireGun(now, trigger) {
   const g = heldGun();
   if (!ammo[slot]) {
-    if (!reloadEnd) reloadEnd = now + g.reload * 1000;
+    if (!reloadEnd) { // tell the server: it refuses this gun's shots until the reload is done, and others see me reload
+      reloadEnd = now + g.reload * 1000;
+      send({ t: 'r', g: loadout[slot] });
+    }
     if (now < reloadEnd) return;
     ammo[slot] = g.mag;
     reloadEnd = 0;

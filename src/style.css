@@ -125,11 +125,11 @@ input { user-select: text; -webkit-user-select: text; }
 .panel input, .panel button, .squad button { font: inherit; font-size: max(14px, 18 * var(--m)); padding: calc(10 * var(--m)) calc(14 * var(--m)); border: 3px solid #0b0910; border-radius: 8px; }
 .panel input { background: #f3ead8; color: #16121c; font-weight: 700; }
 .panel input::placeholder { color: #16121c80; }
-.panel button, .squad button {
+.panel button, .squad button, #back {
   font: calc(24 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; color: #fff; text-shadow: 2px 2px 0 #0b0910;
   background: #3a3348; cursor: pointer; transform: skew(-6deg); box-shadow: 0 4px 0 #0b0910;
 }
-.panel button:active, .squad button:active { transform: skew(-6deg) translateY(3px); box-shadow: 0 1px 0 #0b0910; }
+.panel button:active, .squad button:active, #back:active { transform: skew(-6deg) translateY(3px); box-shadow: 0 1px 0 #0b0910; }
 .panel button:disabled { opacity: 0.5; }
 .panel #create { background: #e8243c; font-size: calc(30 * var(--m)); }
 .panel #join, .squad [data-team="0"] { background: #2f7de1; }
@@ -140,7 +140,11 @@ input { user-select: text; -webkit-user-select: text; }
 /* The room screen: the players down both sides of the card, their sides' skeletons above and below them */
 #room { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; height: 100%; }
 #room .panel { flex: none; width: clamp(300px, 44vw, 420px); }
-.squad { flex: 0 1 300px; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: calc(8 * var(--m)); }
+#back { /* leaves the room */
+  position: absolute; z-index: 1; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top));
+  min-height: 44px; padding: calc(8 * var(--m)) calc(16 * var(--m)); border: 3px solid #0b0910; border-radius: 8px; background: #e8243c;
+}
+.squad { flex: 0 1 300px; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: calc(8 * var(--m)); box-sizing: border-box; padding-top: 60px; } /* the Back button's strip stays free */
 .squad .board { flex: 0 1 auto; }
 .squad button { flex: none; }
 .squad img { flex: 0 1000 30dvh; min-height: 0; object-fit: contain; filter: drop-shadow(0 5px 0 #0b0910); } /* names first */
@@ -162,9 +166,9 @@ body:not(.editing):has(#menu:not([hidden])) #touch { visibility: hidden; }
 .d-xbones { right: 7vw; bottom: 8dvh; height: 16dvh; transform: rotate(8deg); }
 @media (max-aspect-ratio: 4/3) { #doodles, .side { display: none; } }
 @media (max-aspect-ratio: 1/1) { /* a tall window: the card on top, the two sides under it */
-  #room { flex-wrap: wrap; align-content: center; overflow: auto; }
+  #room { flex-wrap: wrap; align-content: safe center; overflow: hidden auto; box-sizing: border-box; padding-top: 64px; }
   #room .panel { order: -1; width: min(420px, 100%); margin: 0 20%; }
-  .squad { height: auto; }
+  .squad { height: auto; padding-top: 0; }
   .squad img { display: none; }
 }
 /* Death screen: the body on the floor, its ghost bobbing above it */

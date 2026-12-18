@@ -105,7 +105,10 @@ export class Room extends DurableObject {
       if (m.t === 'p') this.move(pl, m.p, now);
       else if (m.t === 'f') this.fire(pl, m, now);
       else if (!Object.hasOwn(GUNS, m.g)) return;
-      else if (m.t === 'r') reload(magOf(pl, m.g), GUNS[m.g], now);
+      else if (m.t === 'r') {
+        reload(magOf(pl, m.g), GUNS[m.g], now);
+        this.broadcast({ t: 'r', id: pl.id, g: m.g }); // the others see them reload
+      }
       else this.hold(pl, m.g);
     } else if (m.t === 'team' && this.phase !== 'play' && (m.team === 0 || m.team === 1)) {
       pl.team = m.team; // anyone picks their own team between matches

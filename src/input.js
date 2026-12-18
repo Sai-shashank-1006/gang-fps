@@ -53,7 +53,7 @@ $('resume').onclick = () => {
   showPlayPrompt();
   if (!isTouch) document.body.requestPointerLock();
 };
-$('leave').onclick = () => location.replace(location.pathname); // the start screen; closing the page leaves the room
+$('leave').onclick = $('back').onclick = () => location.replace(location.pathname); // the start screen; closing the page leaves the room
 document.addEventListener('pointerlockchange', () => { showPlayPrompt(); if (!document.pointerLockElement) releaseAll(); });
 
 // Crouch, lean and sprint are held while their key or button is down, or in toggle mode (settings) flipped by
