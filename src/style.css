@@ -70,15 +70,16 @@ canvas { display: block; }
 
 #touch { position: fixed; inset: 0; display: none; touch-action: none; }
 .touch #touch { display: block; }
+/* The joystick: faint in its place (--x, --y of the screen, --s its size: settings.js), and under the thumb that uses it */
 #joy {
-  position: fixed; width: 110px; height: 110px; margin: -55px;
-  border-radius: 50%; background: #fff2; border: 2px solid #fff6;
-  pointer-events: none;
+  --x: 0.14; --y: 0.74; --s: 1; --size: calc(110px * var(--s));
+  position: fixed; box-sizing: border-box; width: var(--size); height: var(--size); transform: translate(-50%, -50%);
+  left: clamp(var(--sl) + var(--size) / 2, var(--x) * 100%, 100% - var(--sr) - var(--size) / 2);
+  top: clamp(var(--st) + var(--size) / 2, var(--y) * 100%, 100% - var(--sb) - var(--size) / 2);
+  border-radius: 50%; background: #fff2; border: 2px solid #fff6; opacity: 0.5; pointer-events: none;
 }
-#knob {
-  position: absolute; left: 33px; top: 33px; width: 44px; height: 44px;
-  border-radius: 50%; background: #fffa;
-}
+#joy.live, .editing #joy { opacity: 1; }
+#knob { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; background: #fffa; }
 /* The touch buttons, in --u: --d across, --r and --b in from the right and the bottom (--l and --t: left and top).
    --s: the player's own size for it (settings.js); it grows by --g to every side, but never over an edge. */
 #touch button {
@@ -89,6 +90,7 @@ canvas { display: block; }
   color: #fff; font: inherit; font-size: max(9px, var(--f) * var(--s) * var(--u));
 }
 #touch #fire { --d: 90; --b: 124; background: #f443; }
+#touch #fire2 { --d: 70; --l: 36; --b: 200; right: auto; left: calc(max(0, var(--l) - var(--g)) * var(--u) + var(--sl)); background: #f443; }
 #touch #crouch { --d: 64; --r: 124; --f: 11; }
 #touch #sprint { --d: 64; --r: 124; --b: 104; --f: 11; }
 #touch #reload { --d: 56; --r: 200; }
@@ -255,18 +257,25 @@ input { user-select: text; -webkit-user-select: text; }
 .panel .opt input { padding: 0; border: 0; background: none; accent-color: #ffc21a; }
 .opt span { text-align: right; }
 #opts button.on { background: #ffc21a; color: #16121c; text-shadow: none; }
-/* Phones, editing the button layout: every overlay steps aside, the buttons get dashed outlines */
+/* Phones, editing the button layout: every overlay steps aside, the game goes dark, the buttons get outlines, and a bar
+   at the top, between the buttons of both corners, sizes the chosen one (yellow) */
 #editBar {
-  display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; flex-direction: column; gap: 8px;
-  width: min(230px, 34vw); text-align: center; padding: 8px 10px; background: #1c1626f0; border: 3px solid #0b0910; border-radius: 10px; font-size: 14px;
+  display: none; position: fixed; top: calc(4px + var(--st)); left: 50%; transform: translateX(-50%); z-index: 30; flex-direction: column; gap: 6px;
+  box-sizing: border-box; width: min(360px, 100vw - 360 * var(--u) - 2 * var(--sl)); padding: 6px 8px; text-align: center; font-size: 14px;
+  background: #1c1626f0; border: 3px solid #0b0910; border-radius: 10px;
 }
-#editBar button { font: inherit; padding: 6px 4px; }
-#btnSize { width: 100%; margin: 4px 0; accent-color: #ffc21a; touch-action: none; }
-#sizeOf { color: #ffc21a; }
+#editBar div { display: flex; align-items: center; gap: 6px; }
+#editBar button { min-width: 36px; height: 32px; padding: 0 10px; font: inherit; color: #fff; background: #3a3348; border: 2px solid #0b0910; border-radius: 7px; }
+#editBar #layoutSave { background: #ffc21a; color: #16121c; }
+#editBar small { font-weight: 400; font-size: 12px; opacity: 0.8; }
+#btnSize { flex: 1; min-width: 0; margin: 0; accent-color: #ffc21a; touch-action: none; }
+#sizeOf { flex: 1; text-align: left; white-space: nowrap; color: #ffc21a; }
 .editing #editBar { display: flex; }
 .editing .overlay { display: none !important; }
-.editing #touch button { outline: 3px dashed #ffc21a; }
-.editing #touch button.chosen { outline: 4px solid #fff; }
+.editing #touch { background: #0009; }
+.editing #joy { pointer-events: auto; }
+.editing :is(#touch button, #joy) { outline: 2px solid #fff9; }
+.editing :is(#touch button, #joy).chosen { outline: 4px solid #ffc21a; box-shadow: 0 0 14px #ffc21a; }
 .locked { pointer-events: none; }
 .panel p { margin: 0; font-weight: 400; font-size: max(13px, 18 * var(--m)); }
 @media (orientation: portrait) { .touch #rotate { display: flex; } }

@@ -9,7 +9,7 @@ export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, s
 
 const MOUSE_SENS = 0.0022, TOUCH_SENS = 0.005; // radians per pixel at speed 1
 const DEG = Math.PI / 180;
-const JOY_RADIUS = 55, JOY_SPRINT = 0.95, JOY_DEAD = 0.12; // px; shares of the radius: the edge, and the dead centre
+const JOY_SPRINT = 0.95, JOY_DEAD = 0.12; // shares of the joystick's radius: the edge, and the dead centre
 const $ = id => document.getElementById(id);
 
 // Turns the view; aiming down sights scales it by the ADS speed.
@@ -153,14 +153,15 @@ addEventListener('devicemotion', e => {
   look(-yaw, -tilt, settings.gyroSens * DEG * dt);
 });
 
-// Phone: left 40% is a floating joystick (pushed to the edge it sprints, as does SPRINT when on), the rest is drag-to-look.
+// Phone: a thumb on the joystick or anywhere in the left 40% brings the joystick under it (pushed to the edge it
+// sprints, as does SPRINT when on), the rest is drag-to-look.
 // Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed;
-// FIRE also looks, so one thumb can shoot and aim. AIM toggles aiming down sights; ❚❚ pauses; 🎤 and 💬 talk (voice.js, chat.js).
+// FIRE also looks (data-look), so one thumb can shoot and aim; the left FIRE doesn't, so the other thumb can. AIM toggles aiming down sights; ❚❚ pauses; 🎤 and 💬 talk (voice.js, chat.js).
 if (isTouch) {
   const pad = $('touch'), joy = $('joy'), knob = $('knob'), pauseBtn = $('pause');
   const held = {}; // pointerId → what letting go of its button does
-  let lookId = null, ox = 0, oy = 0, lx = 0, ly = 0;
-  joy.hidden = true;
+  let lookId = null, ox = 0, oy = 0, lx = 0, ly = 0, radius = 55; // px
+  const onJoy = (e, r = joy.getBoundingClientRect()) => Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) < r.width / 2;
   document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch-zoom
 
   // The crouch or sprint button: in toggle mode a tap flips it; in hold mode it is on while pressed.
@@ -180,15 +181,15 @@ if (isTouch) {
     if (t === pauseBtn) { paused = true; return showPlayPrompt(); }
     if (flag) {
       input[flag] = true;
-      held[e.pointerId] = () => { input[flag] = false; };
-      if (flag !== 'fire') return;
-    } else if (e.clientX < innerWidth * 0.4) {
+      held[e.pointerId] = Object.assign(() => { input[flag] = Object.values(held).some(h => h.flag === flag); }, { flag }); // still on if the other FIRE is held
+      if (!('look' in t.dataset)) return;
+    } else if (e.clientX < innerWidth * 0.4 || onJoy(e)) {
       if (joyId !== null) return;
       joyId = e.pointerId; ox = e.clientX; oy = e.clientY;
+      radius = joy.offsetWidth / 2; // the player's own size
       joy.style.left = ox + 'px';
       joy.style.top = oy + 'px';
-      knob.style.transform = '';
-      joy.hidden = false;
+      joy.classList.add('live');
       return;
     }
     if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
@@ -198,11 +199,11 @@ if (isTouch) {
     if (e.pointerId === joyId) {
       let dx = e.clientX - ox, dy = e.clientY - oy;
       const len = Math.hypot(dx, dy);
-      input.sprint = sprintLock || len >= JOY_RADIUS * JOY_SPRINT;
-      if (len > JOY_RADIUS) { dx *= JOY_RADIUS / len; dy *= JOY_RADIUS / len; }
-      const live = len >= JOY_RADIUS * JOY_DEAD; // a resting thumb doesn't push
-      input.x = live ? dx / JOY_RADIUS : 0;
-      input.y = live ? -dy / JOY_RADIUS : 0;
+      input.sprint = sprintLock || len >= radius * JOY_SPRINT;
+      if (len > radius) { dx *= radius / len; dy *= radius / len; }
+      const live = len >= radius * JOY_DEAD; // a resting thumb doesn't push
+      input.x = live ? dx / radius : 0;
+      input.y = live ? -dy / radius : 0;
       knob.style.transform = `translate(${dx}px,${dy}px)`;
     } else if (e.pointerId === lookId) {
       look(e.clientX - lx, e.clientY - ly, TOUCH_SENS * settings.look);
@@ -211,9 +212,17 @@ if (isTouch) {
   });
 
   const end = e => {
-    if (e.pointerId === joyId) { joyId = null; input.sprint = sprintLock; joy.hidden = true; autoRun(); }
+    if (e.pointerId === joyId) { // back to its place
+      joyId = null;
+      input.sprint = sprintLock;
+      joy.classList.remove('live');
+      joy.style.left = joy.style.top = knob.style.transform = '';
+      autoRun();
+    }
     if (e.pointerId === lookId) lookId = null;
-    if (held[e.pointerId]) { held[e.pointerId](); delete held[e.pointerId]; }
+    const off = held[e.pointerId];
+    delete held[e.pointerId];
+    off?.();
   };
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
