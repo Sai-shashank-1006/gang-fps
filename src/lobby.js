@@ -11,7 +11,7 @@ export function renderMenu() {
   const host = room.host === room.myId, playing = room.phase === 'play';
   $('menu').hidden = playing;
   $('hud').hidden = !playing;
-  $('roomCode').textContent = room.code;
+  $('roomCode').textContent = $('pauseCode').textContent = room.code; // also on the pause screen, for friends who join mid-match
   $('win').textContent = room.win;
   $('win').hidden = room.phase !== 'over';
   for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === room.mode);

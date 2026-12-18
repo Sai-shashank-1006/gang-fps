@@ -182,7 +182,7 @@ body:not(.editing):has(#menu:not([hidden])) #touch { visibility: hidden; }
 .row > * { flex: 1; min-width: 0; }
 #pick > *, #loadout > * { flex: 1 1 auto; } /* SHOTGUN needs more room than AR */
 #code { text-transform: uppercase; letter-spacing: 4px; text-align: center; }
-#roomCode { color: #ffc21a; letter-spacing: 3px; }
+#roomCode, #pauseCode { color: #ffc21a; letter-spacing: 3px; }
 #win { color: #ffc21a; }
 #dead { z-index: 4; background: radial-gradient(circle, #5a0d1acc, #1a0508ee); }
 #dead .panel { width: min(560px, 94vw); text-align: center; }
