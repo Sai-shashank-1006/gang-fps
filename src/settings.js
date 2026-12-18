@@ -13,7 +13,7 @@ const saved = JSON.parse(localStorage.getItem('settings') || '{}');
 // look / ads / gyroSens: multipliers. The toggles start as each device had them: phones toggle, PC holds.
 export const settings = {
   look: 1, ads: 0.6, gyro: false, gyroSens: 1, assist: true,
-  crouchToggle: touch, sprintToggle: touch, talkToggle: touch, voice: 1, fire2: true, layout: {}, sizes: {},
+  crouchToggle: touch, sprintToggle: touch, talkToggle: touch, voice: 1, fire2: true, fire2Aim: false, layout: {}, sizes: {},
   ...saved, keys: Object.fromEntries(Object.entries(KEYS).map(([a, key]) => [a, saved.keys?.[a] ?? key])),
 };
 const save = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -50,6 +50,7 @@ function button(label, text, onclick) {
 if (touch) {
   button('Buttons', 'Customize layout', () => editLayout());
   flip('Left FIRE button', 'fire2', 'Off', 'On', null, () => placeButtons());
+  flip('Left FIRE', 'fire2Aim', 'Only shoots', 'Shoots + turns aim', null, () => placeButtons());
 }
 slider(touch ? 'Look speed' : 'Mouse speed', 'look', 0.2, 3);
 slider('Aim (ADS) speed', 'ads', 0.2, 1.5);
@@ -101,6 +102,7 @@ function placeButtons() {
     b.style.setProperty('--s', settings.sizes[b.id] ?? '');
   }
   $('fire2').hidden = !settings.fire2;
+  $('fire2').toggleAttribute('data-look', settings.fire2Aim); // sliding on it turns the view (input.js)
 }
 placeButtons();
 

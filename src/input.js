@@ -156,12 +156,13 @@ addEventListener('devicemotion', e => {
 // Phone: a thumb on the joystick or anywhere in the left 40% brings the joystick under it (pushed to the edge it
 // sprints, as does SPRINT when on), the rest is drag-to-look.
 // Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed; FIRE also looks
-// (data-look), so one thumb can shoot and aim; the left FIRE doesn't, so the other thumb can. AIM toggles aiming down
+// (data-look), so one thumb can shoot and aim; the left FIRE only if chosen in Settings. AIM toggles aiming down
 // sights; ❚❚ pauses; 🎤 and 💬 talk (voice.js, chat.js).
 if (isTouch) {
   const pad = $('touch'), joy = $('joy'), knob = $('knob'), pauseBtn = $('pause');
   const held = {}; // pointerId → what letting go of its button does
-  let lookId = null, ox = 0, oy = 0, lx = 0, ly = 0, radius = 55; // px
+  const looks = {}; // pointerId → where it was last, of every finger that turns the view: with two FIREs it can be both thumbs
+  let ox = 0, oy = 0, radius = 55; // px
   const onJoy = (e, r = joy.getBoundingClientRect()) => Math.hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) < r.width / 2;
   document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch-zoom
 
@@ -193,7 +194,7 @@ if (isTouch) {
       joy.classList.add('live');
       return;
     }
-    if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
+    looks[e.pointerId] = { x: e.clientX, y: e.clientY };
   });
 
   pad.addEventListener('pointermove', e => {
@@ -206,9 +207,10 @@ if (isTouch) {
       input.x = live ? dx / radius : 0;
       input.y = live ? -dy / radius : 0;
       knob.style.transform = `translate(${dx}px,${dy}px)`;
-    } else if (e.pointerId === lookId) {
-      look(e.clientX - lx, e.clientY - ly, TOUCH_SENS * settings.look);
-      lx = e.clientX; ly = e.clientY;
+    } else if (looks[e.pointerId]) {
+      const last = looks[e.pointerId];
+      look(e.clientX - last.x, e.clientY - last.y, TOUCH_SENS * settings.look);
+      last.x = e.clientX; last.y = e.clientY;
     }
   });
 
@@ -220,7 +222,7 @@ if (isTouch) {
       joy.style.left = joy.style.top = knob.style.transform = '';
       autoRun();
     }
-    if (e.pointerId === lookId) lookId = null;
+    delete looks[e.pointerId];
     const off = held[e.pointerId];
     delete held[e.pointerId];
     off?.();
