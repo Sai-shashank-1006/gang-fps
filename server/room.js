@@ -1,11 +1,12 @@
 import { DurableObject } from 'cloudflare:workers';
-import { RULES, GUNS, HATS, healed, baseAt, outside } from '../src/rules.js';
+import { RULES, GUNS, HATS, healed, baseAt, outside, canTalk } from '../src/rules.js';
 
 const MAX_PLAYERS = 12;
 const TICK_MS = 50; // 20 snapshots a second
 const SILENT_MS = 65000; // clients send a keepalive every 30 s; silence means the connection died without closing
 const IDLE_MS = 60000; // a minute of a match without moving, turning or firing gets you kicked
 const LAG_MS = 250; // the network bunches shots up, so one may arrive this much sooner than its gun could fire it
+const CHAT_MS = 400, CHAT_MAX = 100; // at most one chat line in this time, and its most letters
 const MATCH_MS = 5 * 60 * 1000;
 const GOAL = { ffa: 20, tdm: 30 }; // kills to win: one player's in FFA, a team's in TDM
 const TEAMS = ['Blue', 'Red'];
@@ -68,7 +69,7 @@ export class Room extends DurableObject {
     const pc = q.get('pc') === '1';
     const pl = {
       id: this.nextId++, token, name: (q.get('name') || 'Player').slice(0, 12), pc, team: pickTeam(pc, this.players), hat: hatOf(q.get('hat')),
-      k: 0, d: 0, ...this.gone.get(token), p: null, gun: 'ar', ws, seen: now, active: now,
+      k: 0, d: 0, ...this.gone.get(token), p: null, gun: 'ar', mic: false, said: 0, ws, seen: now, active: now,
     };
     this.gone.delete(token);
     this.spawn(pl, now);
@@ -110,6 +111,14 @@ export class Room extends DurableObject {
         this.broadcast({ t: 'r', id: pl.id, g: m.g }); // the others see them reload
       }
       else this.hold(pl, m.g);
+    } else if (m.t === 'c') this.say(pl, m.s, now);
+    else if (m.t === 'v') { // two players' browsers setting up voice chat with each other
+      const to = this.players.find(p => p.id === m.to);
+      if (to && to !== pl && canTalk(this, pl, to)) sendTo(to, JSON.stringify({ t: 'v', from: pl.id, d: m.d }));
+    } else if (m.t === 'mic') {
+      if (pl.mic) return;
+      pl.mic = true; // they have switched their microphone on: the others connect to them
+      this.sendRoom();
     } else if (m.t === 'team' && this.phase !== 'play' && (m.team === 0 || m.team === 1)) {
       pl.team = m.team; // anyone picks their own team between matches
       this.sendRoom();
@@ -120,6 +129,16 @@ export class Room extends DurableObject {
         this.sendRoom();
       } else if (m.t === 'start') this.start(now);
     }
+  }
+
+  // A chat line, to everyone they may talk to (and back to them).
+  say(pl, s, now) {
+    if (typeof s !== 'string' || now - pl.said < CHAT_MS) return;
+    s = s.trim().slice(0, CHAT_MAX);
+    if (!s) return;
+    pl.said = now;
+    const line = JSON.stringify({ t: 'c', id: pl.id, s });
+    for (const p of this.players) if (canTalk(this, pl, p)) sendTo(p, line);
   }
 
   // A new position. The dead stay hidden until their respawn time is up; leaving the map counts as a death.
@@ -236,7 +255,7 @@ export class Room extends DurableObject {
   }
 
   sendRoom() {
-    const players = this.players.map(({ id, name, team, pc, hat, k, d }) => ({ id, name, team, pc, hat, k, d }));
+    const players = this.players.map(({ id, name, team, pc, hat, mic, k, d }) => ({ id, name, team, pc, hat, mic, k, d }));
     this.broadcast({
       t: 'room', host: this.players[0].id, mode: this.mode, phase: this.phase, players,
       left: Math.max(0, this.ends - Date.now()), teams: this.teams, goal: GOAL[this.mode], win: this.win,

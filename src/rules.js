@@ -27,6 +27,9 @@ export const HATS = ['none', 'straw', 'crown', 'pirate', 'cap', 'beanie', 'cowbo
 export const healed = (hp, hurt, now) =>
   Math.min(RULES.hp, hp + Math.max(0, (now - hurt) / 1000 - RULES.regenAfter) * RULES.regenPerSec);
 
+// Who may talk to whom, by voice and in writing: everyone in the room and in FFA, only the team in a TDM match.
+export const canTalk = (room, a, b) => room.phase !== 'play' || room.mode === 'ffa' || a.team === b.team;
+
 // The map in metres: the playing area is |x| < MAP_X, |z| < MAP_Z, and the TDM bases fill its two ends:
 // team 0's beyond x = -BASE_X, team 1's beyond x = BASE_X.
 export const MAP_X = 45, MAP_Z = 32.5, BASE_X = 38.25;

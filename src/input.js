@@ -3,8 +3,9 @@ import { settings } from './settings.js';
 export const isTouch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', isTouch);
 
-// x = strafe, y = forward, both in [-1, 1]; yaw/pitch in radians; aim = aiming down sights.
-export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, sprint: false, crouch: false, aim: false };
+// x = strafe, y = forward, both in [-1, 1]; yaw/pitch in radians; aim = aiming down sights;
+// talk = my microphone is wanted on.
+export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, sprint: false, crouch: false, aim: false, talk: false };
 
 const MOUSE_SENS = 0.0022, TOUCH_SENS = 0.005; // radians per pixel at speed 1
 const DEG = Math.PI / 180;
@@ -71,6 +72,13 @@ function setToggles(crouch, sprint = sprintLock) {
 function autoRun() {
   if (isTouch && joyId === null) { input.x = 0; input.y = sprintLock ? 1 : 0; }
 }
+// Microphone on or off (voice.js does it). Like crouch and sprint, held or in toggle mode, but dying leaves it alone.
+const micBtn = $('mic');
+export function setTalk(on) {
+  input.talk = on;
+  for (const b of [micBtn, $('roomMic')]) b.classList.toggle('on', on);
+  $('roomMic').lastChild.textContent = on ? ' Mic on' : ' Mic off';
+}
 export function resetToggles() {
   setToggles(false, false);
   aimBtn.classList.toggle('on', input.aim = false);
@@ -85,20 +93,23 @@ function onKey(e) {
   const down = e.type === 'keydown', code = e.code;
   if (down && !e.repeat) {
     if (code === K.crouch && settings.crouchToggle) setToggles(!input.crouch);
+    if (code === K.talk && settings.talkToggle) setTalk(!input.talk);
     if (code === K.sprint && settings.sprintToggle) setToggles(input.crouch, !sprintLock);
   }
   keys[code] = down;
   input.x = (keys[K.right] ? 1 : 0) - (keys[K.left] ? 1 : 0);
   input.y = (keys[K.forward] ? 1 : 0) - (keys[K.back] ? 1 : 0);
   input.jump = !!keys[K.jump];
+  if (code === K.talk && !settings.talkToggle && !e.repeat) setTalk(down);
   if (!settings.crouchToggle) input.crouch = !!keys[K.crouch];
   if (!settings.sprintToggle) input.sprint = !!keys[K.sprint];
 }
 addEventListener('keydown', onKey);
 addEventListener('keyup', onKey);
 // Losing the window or the mouse lock lets go of everything.
-function releaseAll() {
+export function releaseAll() {
   keys = {};
+  if (!settings.talkToggle) setTalk(false);
   input.x = input.y = 0;
   input.jump = input.fire = false;
   resetToggles();
@@ -144,7 +155,7 @@ addEventListener('devicemotion', e => {
 
 // Phone: left 40% is a floating joystick (pushed to the edge it sprints, as does SPRINT when on), the rest is drag-to-look.
 // Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed;
-// FIRE also looks, so one thumb can shoot and aim. AIM toggles aiming down sights; ❚❚ pauses.
+// FIRE also looks, so one thumb can shoot and aim. AIM toggles aiming down sights; ❚❚ pauses; 🎤 and 💬 talk (voice.js, chat.js).
 if (isTouch) {
   const pad = $('touch'), joy = $('joy'), knob = $('knob'), pauseBtn = $('pause');
   const held = {}; // pointerId → what letting go of its button does
@@ -163,7 +174,9 @@ if (isTouch) {
     const t = e.target, flag = t.dataset.hold;
     if (t === crouchBtn) return press(e, settings.crouchToggle, input.crouch, on => setToggles(on));
     if (t === sprintBtn) return press(e, settings.sprintToggle, sprintLock, on => setToggles(input.crouch, on));
+    if (t === micBtn) return press(e, settings.talkToggle, input.talk, setTalk);
     if (t === aimBtn) return aimBtn.classList.toggle('on', input.aim = !input.aim);
+    if (t.id === 'say') return; // chat.js
     if (t === pauseBtn) { paused = true; return showPlayPrompt(); }
     if (flag) {
       input[flag] = true;

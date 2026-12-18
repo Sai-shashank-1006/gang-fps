@@ -79,21 +79,26 @@ canvas { display: block; }
   position: absolute; left: 33px; top: 33px; width: 44px; height: 44px;
   border-radius: 50%; background: #fffa;
 }
-/* The touch buttons, in --u: --d across, --r and --b in from the right and the bottom (--l and --t: left and top) */
+/* The touch buttons, in --u: --d across, --r and --b in from the right and the bottom (--l and --t: left and top).
+   --s: the player's own size for it (settings.js); it grows by --g to every side, but never over an edge. */
 #touch button {
-  --d: 80; --r: 28; --b: 28; --f: 14; --size: calc(var(--d) * var(--u));
-  position: absolute; right: calc(var(--r) * var(--u) + var(--sr)); bottom: calc(var(--b) * var(--u) + var(--sb));
+  --d: 80; --r: 28; --b: 28; --f: 14; --s: 1; --size: calc(var(--d) * var(--s) * var(--u)); --g: calc(var(--d) * (var(--s) - 1) / 2);
+  position: absolute; right: calc(max(0, var(--r) - var(--g)) * var(--u) + var(--sr)); bottom: calc(max(0, var(--b) - var(--g)) * var(--u) + var(--sb));
   width: var(--size); height: var(--size); padding: 0; box-sizing: border-box;
   border-radius: 50%; border: 2px solid #fff8; background: #fff3;
-  color: #fff; font: inherit; font-size: max(9px, var(--f) * var(--u));
+  color: #fff; font: inherit; font-size: max(9px, var(--f) * var(--s) * var(--u));
 }
 #touch #fire { --d: 90; --b: 124; background: #f443; }
 #touch #crouch { --d: 64; --r: 124; --f: 11; }
 #touch #sprint { --d: 64; --r: 124; --b: 104; --f: 11; }
 #touch #reload { --d: 56; --r: 200; }
 #touch #aim { --d: 64; --r: 200; --b: 100; --f: 12; }
-#touch #pause { right: auto; bottom: auto; left: calc(var(--l) * var(--u) + var(--sl)); top: calc(var(--t) * var(--u) + var(--st)); }
-#touch #pause { --d: 44; --l: 16; --t: 8; }
+#touch :is(#pause, #mic, #say) {
+  --d: 44; --l: 16; --t: 8; right: auto; bottom: auto;
+  left: calc(max(0, var(--l) - var(--g)) * var(--u) + var(--sl)); top: calc(max(0, var(--t) - var(--g)) * var(--u) + var(--st));
+}
+#touch #mic { --l: 70; --f: 18; }
+#touch #say { --l: 124; --f: 18; }
 /* moved by the player (settings.js): its centre at --x, --y of the screen, but never over an edge */
 #touch button.placed {
   right: auto !important; bottom: auto !important; transform: translate(-50%, -50%);
@@ -101,6 +106,7 @@ canvas { display: block; }
   top: clamp(var(--st) + var(--size) / 2, var(--y) * 100%, 100% - var(--sb) - var(--size) / 2) !important;
 }
 #touch .on { background: #e0a458a0; border-color: #e0a458; }
+#touch #mic.on { background: #3fbf5fc0; border-color: #8dffa6; } /* green: they can hear me */
 
 body:not(.editing):has(#menu:not([hidden])) #touch { visibility: hidden; }
 
@@ -161,11 +167,11 @@ input { user-select: text; -webkit-user-select: text; }
 .panel input, .panel button, .squad button { font: inherit; font-size: max(14px, 18 * var(--m)); padding: calc(10 * var(--m)) calc(14 * var(--m)); border: 3px solid #0b0910; border-radius: 8px; }
 .panel input { background: #f3ead8; color: #16121c; font-weight: 700; }
 .panel input::placeholder { color: #16121c80; }
-.panel button, .squad button, #back {
+.panel button, .squad button, #back, #roomTalk button {
   font: calc(24 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; color: #fff; text-shadow: 2px 2px 0 #0b0910;
   background: #3a3348; cursor: pointer; transform: skew(-6deg); box-shadow: 0 4px 0 #0b0910;
 }
-.panel button:active, .squad button:active, #back:active { transform: skew(-6deg) translateY(3px); box-shadow: 0 1px 0 #0b0910; }
+.panel button:active, .squad button:active, #back:active, #roomTalk button:active { transform: skew(-6deg) translateY(3px); box-shadow: 0 1px 0 #0b0910; }
 .panel button:disabled { opacity: 0.5; }
 .panel #create { background: #e8243c; font-size: calc(30 * var(--m)); }
 .panel #join, .squad [data-team="0"] { background: #2f7de1; }
@@ -178,7 +184,7 @@ input { user-select: text; -webkit-user-select: text; }
 #room .panel { flex: none; width: clamp(300px, 44vw, 420px); }
 #back { /* leaves the room */
   position: absolute; z-index: 1; left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top));
-  min-height: 44px; padding: calc(8 * var(--m)) calc(16 * var(--m)); border: 3px solid #0b0910; border-radius: 8px; background: #e8243c;
+  background: #e8243c;
 }
 .squad { flex: 0 1 300px; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: calc(8 * var(--m)); box-sizing: border-box; padding-top: 60px; } /* the Back button's strip stays free */
 .squad .board { flex: 0 1 auto; }
@@ -202,6 +208,24 @@ input { user-select: text; -webkit-user-select: text; }
   .squad { height: auto; padding-top: 0; }
   .squad img { display: none; }
 }
+/* Chat (chat.js) and who is talking (voice.js), top left, under the Back button or the phone's top buttons */
+#chat {
+  position: fixed; z-index: 6; left: calc(14px + var(--sl)); top: calc(14px + var(--st)); width: min(340px, 36vw); pointer-events: none;
+  font-size: max(13px, 16 * var(--m)); overflow-wrap: break-word; text-shadow: 0 1px 2px #000, 0 0 3px #000;
+}
+.touch #chat { top: calc(60 * var(--u) + var(--st)); }
+#menu:not([hidden]) ~ #chat { top: calc(70px + var(--st)); }
+#menu:has(#start:not([hidden])) ~ #chat, .editing #chat { display: none; }
+#chatText { width: 100%; box-sizing: border-box; margin-bottom: 4px; padding: 6px 10px; font: inherit; color: #16121c; background: #f3ead8; border: 3px solid #0b0910; border-radius: 8px; pointer-events: auto; }
+#talkers { color: #8dffa6; }
+#chatLog > div { width: fit-content; max-width: 100%; box-sizing: border-box; margin-top: 2px; padding: 1px 8px; border-radius: 6px; background: #0b091099; font-weight: 400; }
+#chatLog .me b { color: #ffc21a; }
+#chatLog .note { color: #ffc21a; }
+#chatForm[hidden] ~ #chatLog .old { display: none; }
+#roomTalk { position: absolute; z-index: 1; right: max(14px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); display: flex; gap: 10px; }
+#roomTalk button, #back { min-height: 44px; padding: calc(8 * var(--m)) calc(16 * var(--m)); border: 3px solid #0b0910; border-radius: 8px; }
+#roomMic.on { background: #3fbf5f; }
+@media (max-width: 840px) { #roomTalk span { display: none; } } /* only the pictures: the card needs the room */
 /* Death screen: the body on the floor, its ghost bobbing above it */
 #dead img { position: absolute; left: 50%; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
 .d-dead { bottom: 3dvh; height: 20dvh; transform: translateX(-50%); }
@@ -233,13 +257,16 @@ input { user-select: text; -webkit-user-select: text; }
 #opts button.on { background: #ffc21a; color: #16121c; text-shadow: none; }
 /* Phones, editing the button layout: every overlay steps aside, the buttons get dashed outlines */
 #editBar {
-  display: none; position: fixed; top: calc(8px + var(--st)); left: 50%; transform: translateX(-50%); z-index: 30; gap: 8px;
-  align-items: center; padding: 6px 10px; background: #1c1626f0; border: 3px solid #0b0910; border-radius: 10px; font-size: 16px;
+  display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; flex-direction: column; gap: 8px;
+  width: min(230px, 34vw); text-align: center; padding: 8px 10px; background: #1c1626f0; border: 3px solid #0b0910; border-radius: 10px; font-size: 14px;
 }
-#editBar button { font: inherit; padding: 6px 12px; }
+#editBar button { font: inherit; padding: 6px 4px; }
+#btnSize { width: 100%; margin: 4px 0; accent-color: #ffc21a; touch-action: none; }
+#sizeOf { color: #ffc21a; }
 .editing #editBar { display: flex; }
 .editing .overlay { display: none !important; }
 .editing #touch button { outline: 3px dashed #ffc21a; }
+.editing #touch button.chosen { outline: 4px solid #fff; }
 .locked { pointer-events: none; }
 .panel p { margin: 0; font-weight: 400; font-size: max(13px, 18 * var(--m)); }
 @media (orientation: portrait) { .touch #rotate { display: flex; } }

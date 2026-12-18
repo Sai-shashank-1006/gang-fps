@@ -30,6 +30,8 @@
     <button id="reload">R</button>
     <button id="aim">AIM</button>
     <button id="pause">❚❚</button>
+    <button id="mic">🎤</button>
+    <button id="say">💬</button>
   </div>
   <div id="hud" hidden>
     <div id="crosshair"></div>
@@ -67,6 +69,7 @@
     </div>
     <div id="room" hidden>
       <button id="back">◀ Back</button>
+      <div id="roomTalk"><button id="roomMic">🎤<span> Mic off</span></button><button id="roomSay">💬<span> Chat</span></button></div>
       <div class="squad">
         <img src="/doodles/cheer.webp" alt="">
         <div class="board" data-side="0"></div>
@@ -91,6 +94,11 @@
       </div>
     </div>
   </div>
+  <div id="chat">
+    <form id="chatForm" hidden><input id="chatText" maxlength="100" autocomplete="off" enterkeyhint="send"></form>
+    <div id="talkers"></div>
+    <div id="chatLog"></div>
+  </div>
   <div id="play" class="overlay" hidden>
     <div class="panel">
       <h2>Room <span id="pauseCode"></span></h2>
@@ -106,7 +114,12 @@
     <img class="side d-xbones" src="/doodles/xbones.webp" alt="">
     <div class="panel"><h2>Settings</h2><div id="opts"></div><button id="done">Done</button></div>
   </div>
-  <div id="editBar">Drag the buttons <button id="layoutReset">Reset</button><button id="layoutDone">Done</button></div>
+  <div id="editBar">
+    Drag a button to move it, tap it to change its size
+    <b id="sizeOf"></b>
+    <input id="btnSize" type="range" min="0.6" max="2" step="0.05">
+    <div class="row"><button id="layoutReset">Reset</button><button id="layoutDone">Done</button></div>
+  </div>
   <div id="lost" class="overlay" hidden>Connection lost — tap to rejoin</div>
   <div id="rotate" class="overlay"><div>Turn your phone sideways<span class="full"><br>or double-tap for full screen</span></div></div>
   <script type="module" src="/src/main.js"></script>

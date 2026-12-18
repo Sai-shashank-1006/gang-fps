@@ -1,19 +1,19 @@
-// Player settings, kept on this device: look speeds, hold or toggle, PC keys, and on phones gyro aim,
-// aim assist and where the touch buttons sit. The Settings screen edits them; every change is saved at once.
+// Player settings, kept on this device: look speeds, voice chat, hold or toggle, PC keys, and on phones gyro aim,
+// aim assist and where the touch buttons sit and how big they are. The Settings screen edits them; every change is saved at once.
 const touch = matchMedia('(pointer: coarse)').matches;
 const KEYS = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft',
-  crouch: 'KeyC', reload: 'KeyR',
+  crouch: 'KeyC', reload: 'KeyR', talk: 'KeyV', chat: 'Enter',
 };
 const NAMES = {
   forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', sprint: 'Sprint',
-  crouch: 'Crouch', reload: 'Reload',
+  crouch: 'Crouch', reload: 'Reload', talk: 'Talk', chat: 'Chat',
 };
 const saved = JSON.parse(localStorage.getItem('settings') || '{}');
 // look / ads / gyroSens: multipliers. The toggles start as each device had them: phones toggle, PC holds.
 export const settings = {
   look: 1, ads: 0.6, gyro: false, gyroSens: 1, assist: true,
-  crouchToggle: touch, sprintToggle: touch, layout: {},
+  crouchToggle: touch, sprintToggle: touch, talkToggle: touch, voice: 1, layout: {}, sizes: {},
   ...saved, keys: Object.fromEntries(Object.entries(KEYS).map(([a, key]) => [a, saved.keys?.[a] ?? key])),
 };
 const save = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -56,11 +56,14 @@ if (touch) {
 }
 flip('Crouch mode', 'crouchToggle', 'Hold', 'Toggle');
 flip('Sprint mode', 'sprintToggle', 'Hold', 'Toggle');
+flip('Mic mode', 'talkToggle', 'Hold', 'Toggle');
+slider('Voice volume', 'voice', 0, 2);
 
 // PC keys: pick an action, then press its new key (Esc cancels). A key another action had swaps over to it.
 const keyBtns = {};
 let waiting = null;
-const showKeys = () => { for (const a in keyBtns) keyBtns[a].textContent = settings.keys[a].replace(/^(Key|Digit)/, ''); };
+export const keyName = a => settings.keys[a].replace(/^(Key|Digit)/, '');
+const showKeys = () => { for (const a in keyBtns) keyBtns[a].textContent = keyName(a); };
 if (!touch) for (const a in NAMES) keyBtns[a] = button(NAMES[a], '', () => { showKeys(); waiting = a; keyBtns[a].textContent = 'Press a key…'; });
 showKeys();
 addEventListener('keydown', e => {
@@ -80,22 +83,38 @@ addEventListener('keydown', e => {
 for (const b of document.querySelectorAll('.openSettings')) b.onclick = () => { $('settings').hidden = false; };
 $('done').onclick = () => { $('settings').hidden = true; waiting = null; showKeys(); };
 
-// Phones: in layout editing, drag any button where you like. Positions are kept as shares of the screen; style.css
-// (.placed) keeps the whole button on it, whatever its size and shape.
+// Phones: in layout editing, drag any button where you like, and size the one you touched last, or all of them, with
+// the slider. Positions are kept as shares of the screen, sizes as multiples of the normal one; style.css keeps the
+// whole button on the screen, whatever its size and shape.
 function placeButtons() {
   for (const b of pad.querySelectorAll('button')) {
     const p = settings.layout[b.id];
     b.classList.toggle('placed', !!p);
     b.style.setProperty('--x', p?.[0] ?? '');
     b.style.setProperty('--y', p?.[1] ?? '');
+    b.style.setProperty('--s', settings.sizes[b.id] ?? '');
   }
 }
 placeButtons();
-if (touch) button('', 'Edit button layout', () => document.body.classList.add('editing'));
+if (touch) button('', 'Move & resize buttons', () => { document.body.classList.add('editing'); choose(null); });
 const editing = () => document.body.classList.contains('editing');
-let dragging = null;
+let dragging = null, chosen = null; // the button under the finger, and the one the slider sizes (null: all of them)
+const size = $('btnSize'), all = [...pad.querySelectorAll('button')], sizeOf = b => settings.sizes[b.id] ?? 1;
+function choose(b) {
+  chosen = b;
+  for (const x of all) x.classList.toggle('chosen', x === b);
+  size.value = b ? sizeOf(b) : all.reduce((sum, x) => sum + sizeOf(x), 0) / all.length;
+  showSize();
+}
+const showSize = () => { $('sizeOf').textContent = `${chosen ? chosen.textContent : 'All buttons'}: ${Math.round(size.value * 100)}%`; };
+size.oninput = () => {
+  for (const b of chosen ? [chosen] : all) settings.sizes[b.id] = +size.value;
+  placeButtons();
+  showSize();
+  save();
+};
 // Capturing on the pad stops the game's own button handling while editing.
-pad.addEventListener('pointerdown', e => { if (editing()) { e.stopPropagation(); dragging = e.target.closest('button'); } }, true);
+pad.addEventListener('pointerdown', e => { if (editing()) { e.stopPropagation(); choose(dragging = e.target.closest('button')); } }, true);
 pad.addEventListener('pointermove', e => {
   if (!editing()) return;
   e.stopPropagation();
@@ -103,4 +122,4 @@ pad.addEventListener('pointermove', e => {
 }, true);
 for (const type of ['pointerup', 'pointercancel']) pad.addEventListener(type, e => { if (editing()) { e.stopPropagation(); dragging = null; save(); } }, true);
 $('layoutDone').onclick = () => document.body.classList.remove('editing');
-$('layoutReset').onclick = () => { settings.layout = {}; placeButtons(); save(); };
+$('layoutReset').onclick = () => { settings.layout = {}; settings.sizes = {}; placeButtons(); choose(null); save(); };

@@ -8,11 +8,12 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // This tab's id for the server. It survives reloads, and rejoining a match with it gives back your score.
 const TOKEN = (sessionStorage.token ||= Math.random().toString(36).slice(2));
 
-// Kept in sync with the server's 'room' messages. players: [{ id, name, team, pc, hat, k, d }]; host is a player id;
+// Kept in sync with the server's 'room' messages. players: [{ id, name, team, pc, hat, mic, k, d }]; host is a player id;
 // phase: lobby | play | over; left: ms of the match left; teams: TDM team kills; goal: kills to win; win: the result;
 // team: mine.
 export const room = { code: '', myId: 0, host: 0, mode: 'ffa', phase: 'lobby', players: [], left: 0, teams: [0, 0], goal: 20, win: '', team: 0 };
-// Handlers by message type: room, s (positions), r (someone reloads), hit, kill, and lost (with the server's reason) when the connection drops.
+// Handlers by message type: room, s (positions), r (someone reloads), hit, kill, c (a chat line),
+// v (setting up voice chat), and lost (with the server's reason) when the connection drops.
 export const on = {};
 let ws;
 

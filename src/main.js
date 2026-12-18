@@ -9,6 +9,8 @@ import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
 import { initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
 import { room, on, sendPose, nameOf } from './net.js';
 import { startMenu, renderMenu } from './lobby.js';
+import { syncVoice, updateVoice } from './voice.js';
+import { chatInMatch } from './chat.js';
 import { openWardrobe, drawStage } from './wardrobe.js';
 import { shots, heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
@@ -52,6 +54,7 @@ on.room = () => {
   syncRemotes(room);
   renderMenu();
   showScores(room);
+  syncVoice();
   endsAt = performance.now() + room.left;
   enemyEnd = room.mode === 'tdm' ? (room.team ? -1 : 1) : 0; // team 0's base is at the -x end
   const as = room.phase;
@@ -59,6 +62,7 @@ on.room = () => {
   if (room.phase === 'play') {
     respawn();
     showPlayPrompt();
+    chatInMatch();
   } else document.exitPointerLock();
   joinedAs = as;
 };
@@ -109,6 +113,7 @@ renderer.setAnimationLoop(t => {
   camera.position.copy(eye);
   camera.rotation.set(input.pitch, input.yaw, pose.roll);
   updateRemotes(t);
+  updateVoice(t);
   updateTracers(t);
   updateSky(t);
   updateScenery(t, dt);
