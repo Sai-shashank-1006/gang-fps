@@ -9,7 +9,7 @@ import { buildScenery } from './scenery.js';
 // Jumps reach 1.67 m (2.9 m from low cover), so nobody gets onto TALL; decks are reached by ramps.
 const LOW = 1.2, TALL = 4, DECK = 3, SHED = 5, WALL = 6;
 
-// Three lanes run along x between the bases: north (z > 25, the long one for the DMR, with the bridge), the
+// Three lanes run along x between the bases: north (z > 25, the long one for the sniper, with the bridge), the
 // middle (|z| < 24: a centre room with the raised platform and tower, flanked by a room on each side) and south
 // (z < -25, close fights: it runs through the warehouse). Doorways are bent by a wall in front, so no line of
 // sight runs far through them. Every wall is at least 1 m thick. Boxes are [x, z, width, depth, height, look,

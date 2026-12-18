@@ -1,22 +1,22 @@
 // Game rules shared by the game and the room server (server/room.js imports this file, so no browser code here).
 
-// No sniper; the DMR gets the scope. Loadout: one primary + pistol (keys 1/2, phone: tap the gun box).
+// Loadout: one primary + pistol (keys 1/2, phone: tap the gun box).
 export const RULES = {
   hp: 100, regenAfter: 5, regenPerSec: 25, // heal after 5 s without damage
-  headshot: 1.5, pastRange: 0.6,           // damage multipliers
+  headshot: 1.5, pastRange: 0.6,           // damage multipliers; a gun's own `head` goes before headshot
   spawnShield: 2,                          // seconds, ends when you fire
   aimAssistRange: 30,                      // metres, phones only
   respawn: 3,                              // seconds dead
 };
 
-// rps = shots/sec, range in metres, spread = most degrees a pellet strays. Comment = time to kill, body shots.
+// rps = shots/sec, range in metres, spread = most degrees a pellet strays (aimSpread: while aiming). Comment = time to kill, body shots.
 // scope: no aim assist with it. kick = degrees the view climbs per shot (recoil).
 export const GUNS = {
   ar:      { dmg: 20, rps: 8,  mag: 30, reload: 2,   range: 40, kick: 0.6 },                       // 0.50 s
   smg:     { dmg: 17, rps: 12, mag: 30, reload: 1.6, range: 15, kick: 0.5 },                       // 0.42 s
   lmg:     { dmg: 18, rps: 9,  mag: 75, reload: 4,   range: 40, moveSpeed: 0.85, kick: 0.6 },      // 0.56 s
-  dmr:     { dmg: 45, rps: 3,  mag: 12, reload: 2.5, range: Infinity, scope: true, kick: 2.5 },    // 0.67 s
-  shotgun: { dmg: 13, rps: 1,  mag: 6,  reload: 3,   range: 8, pellets: 8, spread: 5, kick: 5 }, // 1 shot up close
+  sniper:  { dmg: 45, head: 2.5, rps: 3, mag: 12, reload: 2.5, range: Infinity, scope: true, kick: 2.5 }, // 0.67 s: 3 body shots, or 1 headshot
+  shotgun: { dmg: 13, rps: 1,  mag: 6,  reload: 3,   range: 8, pellets: 8, spread: 5, aimSpread: 4, kick: 5 }, // 1 shot up close
   pistol:  { dmg: 25, rps: 4,  mag: 12, reload: 1.2, range: 20, kick: 1.5 },                       // 0.75 s
 };
 

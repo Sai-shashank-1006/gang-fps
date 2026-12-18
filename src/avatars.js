@@ -36,7 +36,7 @@ const part = (clip, legs) => new AnimationClip(clip.name + (legs ? '_legs' : '')
 const CLIPS = {};
 for (const clip of MODEL.animations) CLIPS[clip.name.slice(3)] = clip.name === 'SB_Death' ? clip : part(clip, true); // SB_Walk → Walk
 for (const clip of HOLDS) {
-  const name = clip.name.slice(3).toLowerCase(); // TP_AR_Hold → ar_hold
+  const name = clip.name.slice(3).toLowerCase().replace('dmr', 'sniper'); // TP_AR_Hold → ar_hold
   if (/hold|reload/.test(name)) {
     CLIPS[name] = part(clip, false);
     CLIPS[name + '_legs'] = part(clip, true);
@@ -45,7 +45,7 @@ for (const clip of HOLDS) {
 // Sprinting: the gun tucked across the chest ('ar_tuck'), worked out from how they hold it: the body bends forward, the
 // gun goes to the chest with its muzzle to their left, and both arms follow with the same grip on it. (The pistol
 // has only the right hand on it.) TUCK: how the gun moves from its hold, in metres: to their left, up, forward.
-const TUCK = { pistol: [0.06, 0, -0.1], smg: [-0.02, 0.02, -0.04], ar: [-0.04, 0.02, -0.03], lmg: [-0.06, 0.02, -0.02], dmr: [-0.06, 0.02, -0.03], shotgun: [-0.06, 0.02, -0.03] };
+const TUCK = { pistol: [0.06, 0, -0.1], smg: [-0.02, 0.02, -0.04], ar: [-0.04, 0.02, -0.03], lmg: [-0.06, 0.02, -0.02], sniper: [-0.06, 0.02, -0.03], shotgun: [-0.06, 0.02, -0.03] };
 const TUCK_TURN = new Quaternion().setFromEuler(new Euler(0.16, 0.95, 0, 'YXZ')), BEND = 0.28, X = new Vector3(1, 0, 0);
 for (const key in TUCK) {
   const model = clone(MODEL.scene), mixer = new AnimationMixer(model), bone = name => model.getObjectByName(name), q = new Quaternion(), p = new Vector3(), s = new Vector3();
@@ -70,7 +70,7 @@ for (const key in TUCK) {
 }
 const ONCE = /Jump|Death|shoot|reload|equip/, STAYS = /Jump|Death|reload/; // played once; and of those, kept at the last frame
 // When the gun goes and comes back in a purple poof, in seconds of its reload clip.
-const POOFS = { pistol: [0.2, 0.6], smg: [0.23, 0.67], ar: [0.23, 0.67], lmg: [0.33, 0.93], dmr: [0.27, 0.77], shotgun: [0.3, 0.83] };
+const POOFS = { pistol: [0.2, 0.6], smg: [0.23, 0.67], ar: [0.23, 0.67], lmg: [0.33, 0.93], sniper: [0.27, 0.77], shotgun: [0.3, 0.83] };
 // The middle of the skull as its head bone sees it: the middle of the box round every point that bone moves.
 const SKULL = (() => {
   const mesh = MODEL.scene.getObjectByProperty('isSkinnedMesh', true), { position, skinIndex, skinWeight } = mesh.geometry.attributes;

@@ -9,10 +9,11 @@ import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
 import { initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
 import { room, on, sendPose, nameOf } from './net.js';
 import { startMenu, renderMenu } from './lobby.js';
-import { shots, heldGun, fireGun, phoneAim, remoteShot } from './guns.js';
+import { shots, heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
-import { viewScene, viewCam, updateViewModel, muzzleInWorld } from './viewmodel.js';
+import { viewScene, viewCam, updateViewModel, lowerSights, muzzleInWorld } from './viewmodel.js';
+import { ADS } from './optics.js';
 import { world as effectsInWorld, updateEffects, muzzleSpot } from './effects.js';
 import { showScores, addFeed, setText, mmss } from './hud.js';
 
@@ -22,7 +23,8 @@ renderer.autoClear = false; // each frame: clear, the world, clear depth, my arm
 document.body.prepend(renderer.domElement);
 
 const scene = new Scene();
-const FOV = 75, ADS_FOV = 55, SCOPE_FOV = 30; // degrees: normal, aiming down sights, through the DMR scope
+const FOV = 75; // degrees
+const zoomed = zoom => 2 * Math.atan(Math.tan(FOV * Math.PI / 360) / zoom) * 180 / Math.PI; // the FOV that magnifies `zoom` times
 const camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
 camera.rotation.order = 'YXZ';
 buildWorld(scene);
@@ -97,7 +99,7 @@ renderer.setAnimationLoop(t => {
     updateLife(t);
     setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);
   }
-  const fov = input.aim && alive ? (heldGun().scope ? SCOPE_FOV : ADS_FOV) : FOV;
+  const fov = alive && aiming() ? zoomed(ADS[heldKey()].zoom) : FOV;
   if (camera.fov !== fov) { // zoom in or out over about 0.1 s
     camera.fov = Math.abs(fov - camera.fov) < 0.5 ? fov : camera.fov + (fov - camera.fov) * Math.min(1, 15 * dt);
     camera.updateProjectionMatrix();
@@ -116,5 +118,5 @@ renderer.setAnimationLoop(t => {
     renderer.clearDepth();
     renderer.render(viewScene, viewCam);
     muzzleInWorld(camera, muzzleSpot);
-  }
+  } else lowerSights();
 });

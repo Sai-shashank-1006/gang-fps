@@ -37,6 +37,9 @@ function showAmmo() {
   gunBox.textContent = `${key.toUpperCase()}  ${ammo[slot] ? `${ammo[slot]}/${GUNS[key].mag}` : 'reloading…'}`;
 }
 
+// Aiming down sights: not during a reload, when the gun is away.
+export const aiming = () => input.aim && !reloadEnd;
+
 // Full mags and the primary in hand, on every spawn.
 export function refill() {
   ammo[0] = GUNS[loadout[0]].mag;
@@ -90,7 +93,7 @@ function shoot(g, now) {
   muzzle.copy(muzzleSpot); // tracers start where my muzzle shows
   hits.length = 0;
   for (let i = 0; i < (g.pellets || 1); i++) {
-    aim(eye, yaw, pitch, g.spread || 0);
+    aim(eye, yaw, pitch, (input.aim && g.aimSpread) || g.spread || 0);
     const t = target(Infinity);
     if (t) hits.push(t.r.id, t.head ? 1 : 0);
     tracer(muzzle, ray.at(t ? t.dist : wallDist(), end), now);
@@ -100,7 +103,7 @@ function shoot(g, now) {
   input.pitch = Math.min(1.5, pitch + g.kick * DEG); // recoil: the view climbs, and drifts a little sideways
   input.yaw = yaw + (Math.random() - 0.5) * g.kick * DEG;
   send({ t: 'f', g: loadout[slot], h: hits });
-  if (hits.length) flash('crosshair', { background: ['#f33', '#fff'], transform: ['scale(2.5)', 'none'] }, 150);
+  if (hits.length) flash('crosshair', [{ background: '#f33', transform: 'scale(2.5)', offset: 0 }], 150);
 }
 
 // Someone else fired: a flash at the gun in their hand, a tracer from their eye along their aim, sparks on the wall.

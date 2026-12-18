@@ -28,6 +28,17 @@ canvas { display: block; }
   left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px;
   border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #000;
 }
+/* Aiming: an optic's small red dot; and through the sniper's scope: a round view with fine cross-hairs */
+#crosshair.dot { width: 4px; height: 4px; margin: -2px; background: #ff2a2a; box-shadow: 0 0 0 1px #7a0010, 0 0 4px #f00a; }
+#crosshair.scope { width: 2px; height: 2px; margin: -1px; background: #e8102a; box-shadow: 0 0 0 1px #17141d; }
+#scope {
+  position: fixed; left: 50%; top: 50%; width: 94vmin; height: 94vmin; margin: -47vmin; box-sizing: border-box; pointer-events: none;
+  border-radius: 50%; border: 0.8vmin solid #17141d; box-shadow: 0 0 0 200vmax #0d0b12f0, inset 0 0 7vmin #0d0b12b0;
+  opacity: 0; transition: opacity 0.07s;
+}
+#scope.on { opacity: 1; }
+#scope svg { display: block; width: 100%; height: 100%; }
+#reticle { fill: none; stroke: #16131c; filter: drop-shadow(0 0 0.25px #fff9); }
 #hurt { inset: 0; opacity: 0; box-shadow: inset 0 0 25vmin #f00c; }
 #top, #gun { left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 8px; background: #0007; pointer-events: auto; white-space: nowrap; }
 #top { top: calc(8px + var(--st)); font-size: 16px; }

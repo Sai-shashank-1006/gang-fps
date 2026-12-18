@@ -147,7 +147,7 @@ export class Room extends DurableObject {
   }
 
   // One shot of gun g. h says what each pellet hit, as [player id, 1 for a headshot or 0] pairs in one flat list.
-  // If the gun could fire it, each pellet deals the gun's damage × headshot × past range, with the range measured
+  // If the gun could fire it, each pellet deals the gun's damage × its headshot × past range, with the range measured
   // here between the two players' positions.
   fire(pl, { g, h }, now) {
     const gun = Object.hasOwn(GUNS, g) && GUNS[g];
@@ -158,7 +158,7 @@ export class Room extends DurableObject {
       const v = this.players.find(p => p.id === h[i]);
       if (!this.canHurt(pl, v, now)) continue;
       const far = Math.hypot(v.p[0] - pl.p[0], v.p[1] - pl.p[1], v.p[2] - pl.p[2]) > gun.range;
-      dealt.set(v, (dealt.get(v) || 0) + gun.dmg * (h[i + 1] ? RULES.headshot : 1) * (far ? RULES.pastRange : 1));
+      dealt.set(v, (dealt.get(v) || 0) + gun.dmg * (h[i + 1] ? gun.head ?? RULES.headshot : 1) * (far ? RULES.pastRange : 1));
     }
     for (const [v, d] of dealt) {
       v.hp = healed(v.hp, v.hurt, now) - d;

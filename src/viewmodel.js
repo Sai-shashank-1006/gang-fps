@@ -3,7 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GUN_MODELS, gunMesh } from './gunmodels.js';
 import { input } from './input.js';
 import { pose, STAND, CROUCH } from './player.js';
-import { shots, heldKey, heldGun, reloadWindow } from './guns.js';
+import { shots, heldKey, heldGun, aiming, reloadWindow } from './guns.js';
+import { ADS } from './optics.js';
+import { showSight } from './hud.js';
 import { view, muzzleFlash, shell, poof, twinkle } from './effects.js';
 import { reach } from './reach.js';
 import { PALETTE } from './paint.js';
@@ -54,10 +56,10 @@ const hand = rig.getObjectByName('hand_r'), gun = gunMesh('ar'), gunAt = new Gro
 }
 
 // Where the left wrist goes on each gun, in the gun's own metres: under the front of it, or under my right hand.
-const LEFT = { ar: [-0.05, -0.075, 0.2], smg: [-0.05, -0.07, 0.15], lmg: [-0.07, -0.085, 0.24], dmr: [-0.05, -0.075, 0.25], shotgun: [-0.05, -0.08, 0.21], pistol: [-0.06, -0.1, -0.02] };
+const LEFT = { ar: [-0.05, -0.075, 0.2], smg: [-0.05, -0.07, 0.15], lmg: [-0.07, -0.085, 0.24], sniper: [-0.05, -0.075, 0.25], shotgun: [-0.05, -0.08, 0.21], pistol: [-0.06, -0.1, -0.02] };
 const HIP = [0.035, -0.035, -0.13]; // the arms a little lower, further right and further off than in Blender
-const HIP_YAW = 0.06, ADS_Z = 0.06, SIGHT_GAP = 0.006; // turned a little toward the crosshair; aiming: pulled closer, the sights just under the crosshair
-const AIM_TIME = 0.12, SWITCH_TIME = 0.25, RUN_TIME = 0.2; // s to move into each pose
+const HIP_YAW = 0.06; // turned a little toward the crosshair
+const SWITCH_TIME = 0.25, RUN_TIME = 0.2; // s to move into each pose
 // Sprinting: the gun tucked across my chest. Where its grip goes (view space), its turn to the left, its muzzle's lift (rad).
 const RUN_AT = new Vector3(0.13, -0.215, -0.45), RUN_TURN = 1.15, RUN_LIFT = 0.13;
 const RUN_SHOULDER = new Vector3(-0.2, -0.4, -0.08); // and my left shoulder, so that arm comes up from the lower left
@@ -78,18 +80,26 @@ function play(name) {
   anim = name;
 }
 
+// Not in a match, or dead: no sights up.
+export function lowerSights() {
+  aim = 0;
+  showSight('');
+}
+
 // Every frame while alive.
 export function updateViewModel(dt, now) {
-  const g = heldGun(), model = GUN_MODELS[heldKey()];
+  const g = heldGun(), model = GUN_MODELS[heldKey()], ads = ADS[heldKey()];
   if (heldKey() !== key) {
     gunMesh(key = heldKey(), gun);
     raise = 1;
+    aim = 0;
   }
   const moving = Math.hypot(input.x, input.y) > 0.1, running = input.sprint && input.y > 0 && !input.aim && !input.fire && sinceShot > RUN_AFTER && !reloadWindow() && pose.len > (STAND + CROUCH) / 2;
   play(pose.len < (STAND + CROUCH) / 2 ? 'Crouch_Idle' : 'Idle');
   mixer.update(dt);
 
-  aim = toward(aim, input.aim ? 1 : 0, dt / AIM_TIME);
+  aim = toward(aim, aiming() ? 1 : 0, dt / ads.time);
+  const up = aim * aim * (3 - 2 * aim); // 0 at the hip → 1 aimed, starting and stopping softly
   raise = Math.max(0, raise - dt / SWITCH_TIME);
   run = toward(run, running ? 1 : 0, dt / RUN_TIME * (input.aim ? 2.5 : 1));
   sinceShot += dt;
@@ -105,7 +115,7 @@ export function updateViewModel(dt, now) {
   hemi.intensity = 2.4 + 2.5 * flashLight;
   sun.intensity = 1.6 + 3 * flashLight;
   step += dt * (input.sprint ? 14 : 10);
-  bob = toward(bob, moving ? (input.sprint ? 1.6 : 1) * (1 - 0.85 * aim) : 0, dt * 6);
+  bob = toward(bob, moving ? (input.sprint ? 1.6 : 1) * (1 - 0.85 * up) : 0, dt * 6);
   const turn = input.yaw - lastYaw;
   lastYaw = input.yaw;
   sway += (Math.max(-0.05, Math.min(0.05, turn)) - sway) * Math.min(1, 10 * dt);
@@ -131,13 +141,13 @@ export function updateViewModel(dt, now) {
   const pop = r && left < POP ? 1 - left / POP : 1; // 0 → 1 as it grows back, a little too big halfway
   gun.scale.setScalar(r && t >= POOF_OUT ? Math.max(0.05, pop + Math.sin(pop * Math.PI) * 0.35) : 1);
 
-  const hold = 1 - aim, tuck = run * run * (3 - 2 * run);
+  const hold = 1 - up, tuck = run * run * (3 - 2 * run);
   holder.position.set(
     HIP[0] * hold + Math.sin(step) * 0.008 * bob + sway * 0.3,
     HIP[1] * hold - Math.abs(Math.cos(step)) * 0.008 * bob - raise * 0.2 - dip * 0.04,
     HIP[2] * hold + kick * 0.04,
   );
-  holder.rotation.set(kick * 0.06 - raise * 0.6 - dip * 0.3, HIP_YAW * hold - sway + tuck * RUN_TURN, dip * 0.25 - tuck * RUN_LIFT);
+  holder.rotation.set(kick * 0.06 * (1 - 0.6 * up) + ads.tilt * up - raise * 0.6 - dip * 0.3, HIP_YAW * hold - sway * (1 - 0.8 * up) + tuck * RUN_TURN, dip * 0.25 - tuck * RUN_LIFT);
   if (tuck) { // sprinting: the arms turn about the gun's grip, which swings from side to side with my steps
     holder.updateMatrixWorld(true);
     v.copy(RUN_AT).sub(gunAt.getWorldPosition(middle));
@@ -146,13 +156,16 @@ export function updateViewModel(dt, now) {
     holder.position.addScaledVector(v, tuck);
     holder.rotation.z += Math.sin(step) * 0.04 * bob * tuck;
   }
-  // Aiming: the whole arm moves so that the sights sit on the crosshair.
+  // Aiming: the whole arm moves so that the gun's sight sits in the middle of the screen, however the arm is posed; it
+  // drifts round it a hair's breadth as I breathe and step.
   holder.updateMatrixWorld(true);
-  gun.localToWorld(sight.set(0, model.geometry.boundingBox.max.y, 0.05));
-  holder.position.x -= sight.x * aim;
-  holder.position.y -= (sight.y + SIGHT_GAP) * aim;
-  holder.position.z += ADS_Z * aim;
-  holder.visible = !(g.scope && aim > 0.9); // looking through the DMR scope
+  gunAt.localToWorld(sight.set(0, ...ads.at));
+  holder.position.x += (Math.sin(now * 0.0011) * 0.0004 + Math.sin(step) * 0.002 * bob - sight.x) * up;
+  holder.position.y += (Math.sin(now * 0.0017) * 0.0005 - sight.y) * up;
+  holder.position.z += (kick * 0.02 - ads.eye - sight.z) * up;
+  const scoped = ads.sight === 'scope' && aim > 0.85; // looking through the sniper's scope: no gun in the way
+  holder.visible = !scoped;
+  showSight(ads.sight === 'scope' ? (scoped ? 'scope' : '') : aim > 0.6 ? ads.sight : '');
   holder.updateMatrixWorld(true);
   if (gun.visible) {
     v.fromArray(LEFT[key]);
@@ -166,8 +179,8 @@ export function updateViewModel(dt, now) {
   }
   if (!tuck) gun.localToWorld(myMuzzle.copy(model.muzzle));
   if (fired) {
-    muzzleFlash(view, myMuzzle, g.pellets ? 0.2 : 0.14);
-    shell(gunAt.localToWorld(v.set(-0.03, 0.05, 0.06))); // out of its right side
+    muzzleFlash(view, myMuzzle, (g.pellets ? 0.2 : 0.14) * (1 - 0.5 * up)); // smaller while aiming, so the target stays in sight
+    if (!scoped) shell(gunAt.localToWorld(v.set(-0.03, 0.05, 0.06))); // out of its right side
   }
 }
 

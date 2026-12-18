@@ -14,6 +14,15 @@ export const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0'
 // A short animation, e.g. the crosshair turning red on a hit.
 export const flash = (id, keyframes, ms) => $(id).animate(keyframes, ms);
 
+// What marks the middle of the screen: '' the white crosshair, 'dot' an optic's red dot, 'scope' the view through the
+// sniper's scope (#scope).
+export function showSight(sight) {
+  if (last.sight === sight) return;
+  last.sight = sight;
+  $('crosshair').className = sight;
+  $('scope').classList.toggle('on', sight === 'scope');
+}
+
 export function showHp(hp) {
   hp = Math.ceil(hp);
   if (last.hp === hp) return;
