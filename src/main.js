@@ -12,10 +12,13 @@ import { startMenu, renderMenu } from './lobby.js';
 import { shots, heldGun, fireGun, phoneAim, remoteShot } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
+import { viewScene, viewCam, updateViewModel, muzzleInWorld } from './viewmodel.js';
+import { world as effectsInWorld, updateEffects, muzzleSpot } from './effects.js';
 import { showScores, addFeed, setText, mmss } from './hud.js';
 
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.autoClear = false; // each frame: clear, the world, clear depth, my arms and gun on top
 document.body.prepend(renderer.domElement);
 
 const scene = new Scene();
@@ -24,12 +27,13 @@ const camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
 camera.rotation.order = 'YXZ';
 buildWorld(scene);
 initAvatars(scene);
-scene.add(tracerLines);
+scene.add(tracerLines, effectsInWorld.mesh);
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+  viewCam.aspect = camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  viewCam.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
 resize();
@@ -103,5 +107,13 @@ renderer.setAnimationLoop(t => {
   updateTracers(t);
   updateSky(t);
   updateScenery(t, dt);
+  updateEffects(dt);
+  renderer.clear();
   renderer.render(scene, camera);
+  if (room.phase === 'play' && alive) {
+    updateViewModel(dt, t);
+    renderer.clearDepth();
+    renderer.render(viewScene, viewCam);
+    muzzleInWorld(camera, muzzleSpot);
+  }
 });

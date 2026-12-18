@@ -7,6 +7,8 @@ import { room, send } from './net.js';
 import { tracer } from './tracers.js';
 import { flash } from './hud.js';
 import { settings } from './settings.js';
+import { impact, muzzleFlash, muzzleSpot, world } from './effects.js';
+import { GUN_MODELS } from './gunmodels.js';
 import { RULES, GUNS, baseAt } from './rules.js';
 
 export const PRIMARIES = Object.keys(GUNS).filter(k => k !== 'pistol');
@@ -15,7 +17,10 @@ export const loadout = ['ar', 'pistol'];
 export let shots = 0; // sent with my position, so others draw a tracer when it changes
 const ammo = [0, 0];
 let slot = 0, nextShot = 0, reloadEnd = 0;
+export const heldKey = () => loadout[slot];
 export const heldGun = () => GUNS[loadout[slot]];
+// The reload under way as [start, end] in ms (frame time), or null: the reload's poof follows it (viewmodel.js).
+export const reloadWindow = () => reloadEnd ? [reloadEnd - heldGun().reload * 1000, reloadEnd] : null;
 
 const DEG = Math.PI / 180;
 const RADIUS_SQ = 0.35 ** 2, HEAD_SQ = 0.1 ** 2; // hitbox radius; hits within 0.1 m of the eye, or above it, are headshots
@@ -23,6 +28,7 @@ const ASSIST_CONE = 0.08, ASSIST_PULL = 1.2; // radians off the crosshair; share
 const ray = new Ray(), onRay = new Vector3(), onSeg = new Vector3();
 const muzzle = new Vector3(), end = new Vector3(), chest = new Vector3(), toEnemy = new Vector3();
 const hit = { r: null, dist: 0, head: false };
+let wall = null; // what the last wallDist() hit: { distance, point, triangle } or null
 const hits = []; // what one shot hit, for the server: [player id, 1 if headshot else 0] per pellet, flattened
 const gunBox = document.getElementById('gun');
 
@@ -49,10 +55,11 @@ export function reload() {
 addEventListener('keydown', e => e.code === settings.keys.reload && e.target.tagName !== 'INPUT' && reload());
 document.getElementById('reload').addEventListener('pointerdown', e => { e.stopPropagation(); reload(); });
 
-// A reload in progress starts over after switching.
+// A reload in progress starts over after switching. The server passes on which gun I hold, so others see it.
 export function switchGun(s = 1 - slot) {
   slot = s;
   reloadEnd = 0;
+  send({ t: 'g', g: loadout[slot] });
   showAmmo();
 }
 
@@ -75,16 +82,19 @@ export function fireGun(now, trigger) {
 }
 
 // One shot of any gun: `pellets` rays (default 1) from the camera, never the gun barrel. The server gets every shot
-// with what each pellet hit; it checks the gun could fire and deals the damage from the gun table.
+// with what each pellet hit; it checks the gun could fire and deals the damage from the gun table. Where a pellet
+// lands, sparks fly (effects.js).
 function shoot(g, now) {
   const yaw = input.yaw, pitch = input.pitch;
-  muzzle.set(Math.cos(yaw) * 0.2, -0.15, -Math.sin(yaw) * 0.2).add(eye); // tracers start right of and below the eye
+  muzzle.copy(muzzleSpot); // tracers start where my muzzle shows
   hits.length = 0;
   for (let i = 0; i < (g.pellets || 1); i++) {
     aim(eye, yaw, pitch, g.spread || 0);
     const t = target(Infinity);
     if (t) hits.push(t.r.id, t.head ? 1 : 0);
     tracer(muzzle, ray.at(t ? t.dist : wallDist(), end), now);
+    if (t) impact(end, toEnemy.copy(ray.direction).negate(), true);
+    else if (wall) impact(end, wall.triangle.getNormal(toEnemy));
   }
   input.pitch = Math.min(1.5, pitch + g.kick * DEG); // recoil: the view climbs, and drifts a little sideways
   input.yaw = yaw + (Math.random() - 0.5) * g.kick * DEG;
@@ -92,10 +102,12 @@ function shoot(g, now) {
   if (hits.length) flash('crosshair', { background: ['#f33', '#fff'], transform: ['scale(2.5)', 'none'] }, 150);
 }
 
-// Someone else fired: a tracer from their eye along their aim to the first wall.
+// Someone else fired: a flash at the gun in their hand, a tracer from their eye along their aim, sparks on the wall.
 export function remoteShot(r, now) {
+  muzzleFlash(world, r.gun.localToWorld(muzzle.copy(GUN_MODELS[r.gun.userData.key].muzzle)), 0.3);
   aim(r.eye, r.to[3], r.to[4], 0);
   tracer(ray.origin, ray.at(wallDist(), end), now);
+  if (wall) impact(end, wall.triangle.getNormal(toEnemy));
 }
 
 // Phones, while FIRE is held, not with a scoped gun: gently ease the aim toward the closest visible enemy
@@ -146,8 +158,8 @@ const hittable = r => r.enemy && r.alive &&
   (room.mode !== 'tdm' || (baseAt(collider.start.x) < 0 && baseAt(r.group.position.x) < 0));
 
 function wallDist() {
-  const h = octree.rayIntersect(ray);
-  return h ? h.distance : 300; // open sky: past the far end of the map
+  wall = octree.rayIntersect(ray);
+  return wall ? wall.distance : 300; // open sky: past the far end of the map
 }
 
 const wrapAngle = a => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;

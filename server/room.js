@@ -68,7 +68,7 @@ export class Room extends DurableObject {
     const pc = q.get('pc') === '1';
     const pl = {
       id: this.nextId++, token, name: (q.get('name') || 'Player').slice(0, 12), pc, team: pickTeam(pc, this.players),
-      k: 0, d: 0, ...this.gone.get(token), p: null, ws, seen: now, active: now,
+      k: 0, d: 0, ...this.gone.get(token), p: null, gun: 'ar', ws, seen: now, active: now,
     };
     this.gone.delete(token);
     this.spawn(pl, now);
@@ -100,11 +100,13 @@ export class Room extends DurableObject {
     pl.seen = now;
     let m;
     try { m = JSON.parse(data); } catch { return; }
-    if (this.phase === 'play' && (m.t === 'p' || m.t === 'f' || m.t === 'r')) {
+    if (this.phase === 'play' && (m.t === 'p' || m.t === 'f' || m.t === 'r' || m.t === 'g')) {
       pl.active = now;
       if (m.t === 'p') this.move(pl, m.p, now);
       else if (m.t === 'f') this.fire(pl, m, now);
-      else if (Object.hasOwn(GUNS, m.g)) reload(magOf(pl, m.g), GUNS[m.g], now);
+      else if (!Object.hasOwn(GUNS, m.g)) return;
+      else if (m.t === 'r') reload(magOf(pl, m.g), GUNS[m.g], now);
+      else this.hold(pl, m.g);
     } else if (m.t === 'team' && this.phase !== 'play' && (m.team === 0 || m.team === 1)) {
       pl.team = m.team; // anyone picks their own team between matches
       this.sendRoom();
@@ -125,8 +127,15 @@ export class Room extends DurableObject {
       this.spawn(pl, now);
     }
     pl.p = p;
+    p[8] = pl.gun; // passed on with the position, so others draw the gun in their hand
     this.dirty = true;
     if (outside(p[0], p[1], p[2])) this.kill(pl, null, 'out');
+  }
+
+  // The gun they switched to: only for drawing it, shots name their own gun.
+  hold(pl, g) {
+    pl.gun = g;
+    if (pl.p) { pl.p[8] = g; this.dirty = true; }
   }
 
   // Alive with full health, full magazines and the spawn shield.
