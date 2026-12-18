@@ -150,6 +150,7 @@ export function wearHat(model, key) {
   hat.name = 'hat';
   hat.matrixAutoUpdate = false;
   hat.matrix.copy(ON_HEAD);
+  hat.matrixWorldNeedsUpdate = true; // three.js can't see that the line above moved it
   head.add(hat);
   return HATS[key].boundingBox.max.y;
 }
