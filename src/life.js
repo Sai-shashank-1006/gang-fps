@@ -85,4 +85,4 @@ addEventListener('keydown', e => {
   if (!alive) choose(PRIMARIES[digit[1] - 1]);
   else if (digit[1] <= 2) switchGun(digit[1] - 1);
 });
-$('gun').onclick = () => alive && switchGun();
+$('gun').onpointerdown = () => alive && switchGun(); // not a click: browsers make none while the other thumb is walking

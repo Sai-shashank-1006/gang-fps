@@ -69,4 +69,4 @@ function fillBoard(el, room, side) {
 const board = $('board');
 addEventListener('keydown', e => { if (e.code === 'Tab') { e.preventDefault(); board.hidden = false; } });
 addEventListener('keyup', e => { if (e.code === 'Tab') board.hidden = true; });
-$('top').onclick = () => { board.hidden = !board.hidden; };
+$('top').onpointerdown = () => { board.hidden = !board.hidden; };

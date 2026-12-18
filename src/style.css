@@ -261,13 +261,16 @@ input { user-select: text; -webkit-user-select: text; }
    at the top, between the buttons of both corners, sizes the chosen one (yellow) */
 #editBar {
   display: none; position: fixed; top: calc(4px + var(--st)); left: 50%; transform: translateX(-50%); z-index: 30; flex-direction: column; gap: 6px;
-  box-sizing: border-box; width: min(360px, 100vw - 360 * var(--u) - 2 * var(--sl)); padding: 6px 8px; text-align: center; font-size: 14px;
+  box-sizing: border-box; width: clamp(260px, 100vw - 360 * var(--u) - 2 * var(--sl), 360px); padding: 6px 8px; text-align: center; font-size: 14px;
   background: #1c1626f0; border: 3px solid #0b0910; border-radius: 10px;
 }
 #editBar div { display: flex; align-items: center; gap: 6px; }
 #editBar button { min-width: 36px; height: 32px; padding: 0 10px; font: inherit; color: #fff; background: #3a3348; border: 2px solid #0b0910; border-radius: 7px; }
 #editBar #layoutSave { background: #ffc21a; color: #16121c; }
 #editBar small { font-weight: 400; font-size: 12px; opacity: 0.8; }
+#editBar #barFold { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); width: 64px; height: 28px; border-width: 0 3px 3px; border-radius: 0 0 10px 10px; background: #1c1626f0; }
+#editBar.folded { padding: 0; border: 0; }
+#editBar.folded > :not(#barFold) { display: none; } /* only its tab is left, at the edge of the screen */
 #btnSize { flex: 1; min-width: 0; margin: 0; accent-color: #ffc21a; touch-action: none; }
 #sizeOf { flex: 1; text-align: left; white-space: nowrap; color: #ffc21a; }
 .editing #editBar { display: flex; }

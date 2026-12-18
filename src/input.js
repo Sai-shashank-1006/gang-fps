@@ -155,8 +155,9 @@ addEventListener('devicemotion', e => {
 
 // Phone: a thumb on the joystick or anywhere in the left 40% brings the joystick under it (pushed to the edge it
 // sprints, as does SPRINT when on), the rest is drag-to-look.
-// Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed;
-// FIRE also looks (data-look), so one thumb can shoot and aim; the left FIRE doesn't, so the other thumb can. AIM toggles aiming down sights; ❚❚ pauses; 🎤 and 💬 talk (voice.js, chat.js).
+// Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed; FIRE also looks
+// (data-look), so one thumb can shoot and aim; the left FIRE doesn't, so the other thumb can. AIM toggles aiming down
+// sights; ❚❚ pauses; 🎤 and 💬 talk (voice.js, chat.js).
 if (isTouch) {
   const pad = $('touch'), joy = $('joy'), knob = $('knob'), pauseBtn = $('pause');
   const held = {}; // pointerId → what letting go of its button does

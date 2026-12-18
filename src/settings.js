@@ -109,6 +109,7 @@ let before = ''; // the layout as it was, for ✕
 function editLayout() {
   before = JSON.stringify([settings.layout, settings.sizes]);
   document.body.classList.add('editing');
+  fold(false);
   choose(null);
 }
 function closeEditor() {
@@ -116,11 +117,25 @@ function closeEditor() {
   save();
   document.body.classList.remove('editing');
 }
-$('layoutSave').onclick = closeEditor;
-$('layoutClose').onclick = () => { [settings.layout, settings.sizes] = JSON.parse(before); closeEditor(); };
-$('layoutReset').onclick = () => { settings.layout = {}; settings.sizes = {}; placeButtons(); choose(null); };
+// The bar's buttons. A finger acts as it lifts, in place of the browser's click, which now and then never comes when a
+// button was dragged just before.
+function onTap(id, act) {
+  const b = $(id);
+  b.onclick = act;
+  b.ontouchend = e => {
+    const { clientX, clientY } = e.changedTouches[0];
+    e.preventDefault(); // no click as well
+    if (document.elementFromPoint(clientX, clientY) === b) act();
+  };
+}
+onTap('layoutSave', closeEditor);
+onTap('layoutClose', () => { [settings.layout, settings.sizes] = JSON.parse(before); closeEditor(); });
+onTap('layoutReset', () => { settings.layout = {}; settings.sizes = {}; placeButtons(); choose(null); });
+// The bar's tab folds it away, to reach a button under it.
+const fold = on => { $('editBar').classList.toggle('folded', on); $('barFold').textContent = on ? '▼' : '▲'; };
+onTap('barFold', () => fold(!$('editBar').classList.contains('folded')));
 
-let dragging = null, chosen = null; // the button under the finger, and the one the bar sizes (null: all of them)
+let chosen = null; // the button the bar sizes (null: all of them)
 const sizeOf = b => settings.sizes[b.id] ?? 1;
 function choose(b) {
   chosen = b;
@@ -134,12 +149,30 @@ size.oninput = () => {
   placeButtons();
   showSize();
 };
-for (const [id, step] of [['smaller', -0.05], ['bigger', 0.05]]) $(id).onclick = () => { size.value = +size.value + step; size.oninput(); };
-// Capturing on the pad stops the game's own button handling while editing.
-pad.addEventListener('pointerdown', e => { if (editing()) { e.stopPropagation(); choose(dragging = e.target.closest('button, #joy')); } }, true);
+for (const [id, step] of [['smaller', -0.05], ['bigger', 0.05]]) onTap(id, () => { size.value = +size.value + step; size.oninput(); });
+// The finger on a button: where it went down, and from there to the button's middle. A tap only chooses the button, and
+// no finger is quite still, so it moves once the finger has gone TAP px. Capturing on the pad stops the game's own
+// button handling while editing.
+const TAP = 8;
+let drag = null;
+pad.addEventListener('pointerdown', e => {
+  if (!editing()) return;
+  e.stopPropagation();
+  const b = e.target.closest('button, #joy'), r = b?.getBoundingClientRect();
+  choose(b);
+  drag = b && { b, id: e.pointerId, x: e.clientX, y: e.clientY, dx: r.x + r.width / 2 - e.clientX, dy: r.y + r.height / 2 - e.clientY, moving: false };
+}, true);
 pad.addEventListener('pointermove', e => {
   if (!editing()) return;
   e.stopPropagation();
-  if (dragging) { settings.layout[dragging.id] = [e.clientX / pad.clientWidth, e.clientY / pad.clientHeight]; placeButtons(); }
+  if (e.pointerId !== drag?.id) return;
+  drag.moving ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > TAP;
+  if (!drag.moving) return;
+  settings.layout[drag.b.id] = [(e.clientX + drag.dx) / pad.clientWidth, (e.clientY + drag.dy) / pad.clientHeight];
+  placeButtons();
 }, true);
-for (const type of ['pointerup', 'pointercancel']) pad.addEventListener(type, e => { if (editing()) { e.stopPropagation(); dragging = null; } }, true);
+for (const type of ['pointerup', 'pointercancel']) pad.addEventListener(type, e => {
+  if (!editing()) return;
+  e.stopPropagation();
+  if (e.pointerId === drag?.id) drag = null;
+}, true);
