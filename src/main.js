@@ -9,7 +9,7 @@ import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
 import { initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
 import { room, on, sendPose, nameOf } from './net.js';
 import { startMenu, renderMenu } from './lobby.js';
-import { openWardrobe } from './wardrobe.js';
+import { openWardrobe, drawStage } from './wardrobe.js';
 import { shots, heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
@@ -115,6 +115,7 @@ renderer.setAnimationLoop(t => {
   updateEffects(dt);
   renderer.clear();
   renderer.render(scene, camera);
+  drawStage(renderer, dt);
   if (room.phase === 'play' && alive) {
     updateViewModel(dt, t);
     renderer.clearDepth();

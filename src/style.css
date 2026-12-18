@@ -102,6 +102,8 @@ canvas { display: block; }
 }
 #touch .on { background: #e0a458a0; border-color: #e0a458; }
 
+body:not(.editing):has(#menu:not([hidden])) #touch { visibility: hidden; }
+
 .overlay {
   position: fixed; inset: 0; display: flex; box-sizing: border-box;
   padding: max(8px, var(--st)) max(8px, var(--sr)) max(8px, var(--sb)) max(8px, var(--sl));
@@ -128,7 +130,33 @@ input { user-select: text; -webkit-user-select: text; }
   box-shadow: 0 8px 0 #0b0910, inset 0 0 0 2px #e8243c55;
 }
 .panel h2 { margin: 0; font: calc(34 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 3px 3px 0 #0b0910; }
-#start { width: min(440px, 92vw); }
+/* The start screen: the menu, my skeleton (drawn behind this by wardrobe.js, where #stage is), and the hats */
+#menu:has(#start:not([hidden])) { background: none; }
+#start { /* --m grows on here past 720 px, so a big screen gets a big menu */
+  --m: max(clamp(0.58px, 100dvh / 520, 1px), min(100dvh / 720, 1.6px));
+  display: flex; align-items: center; justify-content: center; gap: 1.5vw; width: 100%; height: 100%; max-width: calc(1240 * var(--m));
+}
+#start .panel { width: auto; flex: 0 1 min(420 * var(--m), 36vw); min-width: 230px; }
+#stage { flex: 1 1 0; min-width: 0; max-width: calc(460 * var(--m)); align-self: stretch; cursor: grab; touch-action: none; }
+#stage:active { cursor: grabbing; }
+#hatCard {
+  --cell: min(94 * var(--m), 7.6vw, (100dvh - 150 * var(--m)) / 3 - 10px); flex: none; box-sizing: border-box; padding: 0 calc(14 * var(--m)) calc(12 * var(--m));
+  background: #1b1233e6; border: 4px solid #0b0910; border-radius: 14px; box-shadow: 0 8px 0 #0b0910, inset 0 0 0 3px #7b3ff2;
+}
+#hatCard h2 {
+  width: fit-content; margin: calc(-14 * var(--m)) auto calc(12 * var(--m)); padding: calc(5 * var(--m)) calc(30 * var(--m)); transform: rotate(-2.5deg);
+  font: calc(34 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 3px 3px 0 #0b0910; background: #d9203f;
+  clip-path: polygon(3% 8%, 98% 0, 95% 45%, 100% 92%, 2% 100%, 5% 52%); /* a torn ribbon */
+}
+#hatPick { display: grid; grid-template-columns: repeat(4, var(--cell)); gap: calc(9 * var(--m)); }
+#hatPick button { position: relative; height: var(--cell); padding: 0; border: 3px solid #4b2f86; border-radius: 10px; background: #21173d; overflow: hidden; cursor: pointer; }
+#hatPick canvas { display: block; width: 100%; height: 100%; }
+#hatPick button.on { border-color: #ff3b57; box-shadow: 0 0 12px #ff3b57; }
+#hatPick button.on::after { /* the tick */
+  content: '✓'; position: absolute; right: 2px; top: 2px; width: 1.35em; height: 1.35em; border-radius: 50%;
+  background: #ff3b57; color: #fff; font: 700 max(10px, 14 * var(--m))/1.35 system-ui, sans-serif;
+}
+#hatName { margin: calc(10 * var(--m)) 0 0; padding: calc(4 * var(--m)); border-radius: 8px; background: #0f0a20; font: calc(24 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; color: #ffc21a; }
 #logo { flex-shrink: 1; width: 100%; min-height: min(48px, 11dvh); max-height: 34dvh; object-fit: contain; align-self: center; filter: drop-shadow(0 6px 0 #0b0910); } /* gives way to the buttons */
 .panel input, .panel button, .squad button { font: inherit; font-size: max(14px, 18 * var(--m)); padding: calc(10 * var(--m)) calc(14 * var(--m)); border: 3px solid #0b0910; border-radius: 8px; }
 .panel input { background: #f3ead8; color: #16121c; font-weight: 700; }
@@ -156,24 +184,19 @@ input { user-select: text; -webkit-user-select: text; }
 .squad .board { flex: 0 1 auto; }
 .squad button { flex: none; }
 .squad img { flex: 0 1000 30dvh; min-height: 0; object-fit: contain; filter: drop-shadow(0 5px 0 #0b0910); } /* names first */
-/* Doodles down both sides of the start screen (from the SkullBonk sticker sheet); hidden where the screen is too narrow. */
-#doodles img, .side { position: absolute; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
-.d-peek { left: 3vw; top: 4dvh; height: 22dvh; transform: rotate(-8deg); }
-.d-aim { left: 12vw; top: 42dvh; height: 13dvh; opacity: 0.85; }
-.d-sleep { left: 2vw; bottom: 3dvh; height: 24dvh; }
-.d-crown { right: 7vw; top: 5dvh; height: 15dvh; transform: rotate(12deg); }
-.d-run { right: 4vw; top: 30dvh; height: 30dvh; }
-.d-pile { right: 3vw; bottom: 3dvh; height: 18dvh; }
-body:not(.editing):has(#menu:not([hidden])) #touch { visibility: hidden; }
-#menu:has(#room:not([hidden])) #doodles { display: none; } /* the room screen has its own */
-/* the settings screen's own set */
+/* Doodles down both sides of the settings screen (from the SkullBonk sticker sheet); hidden where it is too narrow. */
+.side { position: absolute; pointer-events: none; filter: drop-shadow(0 5px 0 #0b0910); }
 .d-point { left: 3vw; top: 6dvh; height: 34dvh; }
 .d-xskull { left: 4vw; top: 46dvh; height: 11dvh; transform: rotate(-12deg); }
 .d-sad { left: 3vw; bottom: 4dvh; height: 28dvh; }
 .d-boxer { right: 3vw; top: 6dvh; height: 38dvh; }
 .d-xbones { right: 7vw; bottom: 8dvh; height: 16dvh; transform: rotate(8deg); }
-@media (max-aspect-ratio: 4/3) { #doodles, .side { display: none; } }
+@media (max-aspect-ratio: 4/3) { .side { display: none; } }
 @media (max-aspect-ratio: 1/1) { /* a tall window: the card on top, the two sides under it */
+  #start { --m: clamp(0.58px, min(100dvh / 880, 100vw / 480), 1px); flex-wrap: wrap; align-content: center; }
+  #start .panel { flex: 0 0 min(420px, 100%); width: auto; margin: 0 20%; }
+  #stage { flex: 0 1 34vw; height: 36dvh; align-self: center; }
+  #hatCard { --cell: min(94px, 11.5vw); }
   #room { flex-wrap: wrap; align-content: safe center; overflow: hidden auto; box-sizing: border-box; padding-top: 64px; }
   #room .panel { order: -1; width: min(420px, 100%); margin: 0 20%; }
   .squad { height: auto; padding-top: 0; }

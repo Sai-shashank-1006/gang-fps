@@ -5,7 +5,7 @@ import { MODEL } from './model.js';
 // The headwear, each built here from a few simple shapes after the SkullBonk headwear sheet. In the skeleton model's
 // metres: y up from the brow, z the way it faces, x to its left. The keys are the server's too (HATS in rules.js).
 // Hats are only for show: shots go by the hitbox, which ends at the skull.
-export const HAT_NAMES = { none: 'No hat', straw: 'Straw hat', crown: 'Crown', pirate: 'Pirate hat', cap: 'Cap', beanie: 'Beanie', cowboy: 'Cowboy hat', wizard: 'Wizard hat', jester: 'Jester hat' };
+export const HAT_NAMES = { none: 'No hat', straw: 'Straw hat', crown: 'Crown', pirate: 'Pirate hat', cap: 'Cap', beanie: 'Beanie', cowboy: 'Cowboy hat', wizard: 'Wizard hat', jester: 'Jester hat', tophat: 'Top hat' };
 const OUTLINE = 0.011, DEEP = 0.88; // m; the skull is a little shorter from front to back than it is wide
 const GOLD = 0xffc02e, RED = 0xd9203f, PURPLE = 0x6a2fb0, DUSK = 0x4c2383, IVORY = 0xf0e4ce;
 const solid = (g, hex) => part(g, hex, OUTLINE);
@@ -123,6 +123,11 @@ const BUILD = {
       solid(ball(0.065, s * 0.575, 0.09), GOLD),
     ]),
     solid(loft([[0, -0.05, 0.395], [0, -0.04, 0.405], [0, 0.04, 0.405], [0, 0.05, 0.39]]), GOLD),
+  ],
+  tophat: () => [
+    solid(loft([[0, 0, 0.32], [0, -0.01, 0.53], [0, 0.02, 0.54], [0, 0.035, 0.38], [0, 0.2, 0.35], [0, 0.43, 0.385], [0, 0.45, 0.37]], 14, (p, j, t) => { if (j === 1 || j === 2) p[1] += 0.06 * angle(t)[0] ** 2; return p; }), 0x2b2433),
+    solid(loft([[0, 0.035, 0.395], [0, 0.13, 0.378]], 14), RED),
+    solid(new BoxGeometry(0.1, 0.075, 0.02).translate(0, 0.083, 0.345), IVORY),
   ],
 };
 

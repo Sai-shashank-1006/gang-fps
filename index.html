@@ -49,22 +49,21 @@
     </div>
   </div>
   <div id="menu" class="overlay">
-    <div id="doodles">
-      <img class="d-peek" src="/doodles/peek.webp" alt=""><img class="d-aim" src="/doodles/aim.webp" alt="">
-      <img class="d-sleep" src="/doodles/sleep.webp" alt=""><img class="d-crown" src="/doodles/crown.webp" alt="">
-      <img class="d-run" src="/doodles/run.webp" alt=""><img class="d-pile" src="/doodles/pile.webp" alt="">
-    </div>
-    <div id="start" class="panel">
-      <img id="logo" src="/logo.webp" alt="SkullBonk">
-      <div class="row"><input id="name" maxlength="12" placeholder="Your name" autocomplete="off"><button class="openHats">Hat</button></div>
-      <button id="create">Create room</button>
-      <p class="or">Join room</p>
-      <div class="row">
-        <input id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
-        <button id="join">Join room</button>
+    <div id="start">
+      <div class="panel">
+        <img id="logo" src="/logo.webp" alt="SkullBonk">
+        <input id="name" maxlength="12" placeholder="Your name" autocomplete="off">
+        <button id="create">Create room</button>
+        <p class="or">Join room</p>
+        <div class="row">
+          <input id="code" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button id="join">Join room</button>
+        </div>
+        <button class="openSettings">Settings</button>
+        <p id="status"></p>
       </div>
-      <button class="openSettings">Settings</button>
-      <p id="status"></p>
+      <div id="stage"></div>
+      <div id="hatCard"><h2>Headwear</h2><div id="hatPick"></div><p id="hatName"></p></div>
     </div>
     <div id="room" hidden>
       <button id="back">◀ Back</button>
