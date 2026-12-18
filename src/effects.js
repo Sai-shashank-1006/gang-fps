@@ -3,12 +3,12 @@ import { canvas, dice, skullFace } from './paint.js';
 
 // Cartoon effects: muzzle flashes, sparks and chips where bullets hit, and the purple poof of a reload. Every one is a
 // flat picture that always faces you, cut from one painted sheet (CELL), so a whole effect is one draw call.
-const CELL = { puff: 0, star: 1, sparkle: 2, skull: 3, flash: 4, glow: 5, chip: 6, dust: 7 };
+const CELL = { puff: 0, star: 1, sparkle: 2, skull: 3, flash: 4, glow: 5, chip: 6, dust: 7, shell: 8 };
 const INK = '#17141d', IVORY = '#f0e4ce';
 
-// The sheet: 4 x 2 pictures of 128 px, painted once at load.
+// The sheet: 4 x 3 pictures of 128 px, painted once at load.
 function sheet() {
-  const S = 128, g = canvas(4 * S, 2 * S);
+  const S = 128, g = canvas(4 * S, 3 * S);
   g.lineJoin = 'round';
   const at = (cell, draw) => { g.save(); g.translate((cell % 4) * S + S / 2, (cell >> 2) * S + S / 2); draw(); g.restore(); };
   const path = pts => { g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); };
@@ -35,6 +35,11 @@ function sheet() {
   at(CELL.glow, () => { const s = g.createRadialGradient(0, 0, 0, 0, 0, 62); s.addColorStop(0, 'rgba(255, 236, 170, 0.95)'); s.addColorStop(0.35, 'rgba(255, 180, 80, 0.45)'); s.addColorStop(1, 'rgba(255, 140, 40, 0)'); g.fillStyle = s; g.fillRect(-64, -64, 128, 128); });
   at(CELL.chip, () => inked([[-30, -20], [8, -34], [34, -6], [20, 28], [-18, 30], [-36, 4]], '#ffffff', 10));
   at(CELL.dust, () => { g.beginPath(); for (const [x, y, r] of [[-16, 6, 26], [16, 8, 24], [0, -12, 28]]) { g.moveTo(x + r, y); g.arc(x, y, r, 0, 7); } g.strokeStyle = INK; g.lineWidth = 7; g.stroke(); g.fillStyle = '#ffffff'; g.fill(); });
+  at(CELL.shell, () => { // a brass cartridge case, lying down
+    inked([[-50, -17], [36, -17], [36, -22], [50, -22], [50, 22], [36, 22], [36, 17], [-50, 17]], '#f0ae1e', 10);
+    g.fillStyle = '#ffe07a'; g.fillRect(-46, -12, 80, 8);
+    g.fillStyle = '#a86a10'; g.fillRect(33, -17, 5, 34);
+  });
   const t = new CanvasTexture(g.canvas);
   t.colorSpace = SRGBColorSpace;
   return t;
@@ -49,7 +54,7 @@ void main() {
   vec2 q = position.xy * a.w;
   at.xy += vec2(k * q.x - s * q.y, s * q.x + k * q.y);
   gl_Position = projectionMatrix * at;
-  vUv = (vec2(mod(b.y, 4.0), 1.0 - floor(b.y / 4.0)) + uv) / vec2(4.0, 2.0);
+  vUv = (vec2(mod(b.y, 4.0), 2.0 - floor(b.y / 4.0)) + uv) / vec2(4.0, 3.0);
   vTint = vec4(c, b.z);
 }`;
 const fragmentShader = `
@@ -113,6 +118,16 @@ const out = new Vector3(), side = new Vector3();
 export function muzzleFlash(pool, at, size) {
   pool.add(CELL.glow, at, { size: size * 2.6, grow: size * 3, life: 0.09, alpha: 0.85, fade: 0.8 });
   pool.add(CELL.flash, at, { size: size * 0.7, grow: size * rand(1, 1.25), life: 0.06, fade: 0.3 });
+}
+
+// The empty case of a shot, thrown out to the right of my gun at `at` (view space).
+export function shell(at) {
+  view.add(CELL.shell, at, { way: [rand(0.7, 1), rand(0.75, 1), rand(0, 0.2)], size: 0.04, life: 0.5, fall: 4.5, spin: rand(8, 16), fade: 0.2 });
+}
+
+// A puff of dust behind running feet at `at`.
+export function footDust(at) {
+  world.add(CELL.dust, at, { way: [rand(-0.2, 0.2), 0.5, rand(-0.2, 0.2)], size: 0.1, grow: 0.28, life: 0.4, spin: rand(-2, 2), color: 0x9a86c8, alpha: 0.7 });
 }
 
 // A bullet hit something at `at`. normal: the wall's, pointing out of it; bone: it hit a skeleton.

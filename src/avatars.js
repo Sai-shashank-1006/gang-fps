@@ -1,18 +1,19 @@
-import { MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3, AnimationMixer, AnimationClip, AnimationUtils, Box3, Matrix4, LoopOnce, NearestFilter, SRGBColorSpace } from 'three';
+import { MeshLambertMaterial, Group, Sprite, SpriteMaterial, CanvasTexture, Vector3, AnimationMixer, AnimationClip, AnimationUtils, Box3, Euler, Matrix4, Quaternion, QuaternionKeyframeTrack, LoopOnce, NearestFilter, SRGBColorSpace } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { eye, RADIUS } from './player.js';
 import { GUNS } from './rules.js';
 import { sees } from './world.js';
 import { MODEL, HOLDS } from './model.js';
 import { gunMesh } from './gunmodels.js';
-import { poof, world } from './effects.js';
+import { poof, footDust, world } from './effects.js';
+import { face, reach, turnBy } from './reach.js';
 
 // Other players: the SkullBonk skeleton (model.js), its legs animated from how they move and the rest of it from the
-// gun they hold, fire and reload, tilted when they lean, their colour
+// gun they hold, fire and reload, their colour
 // on its bandana, and a name tag. Shots still test the capsule from the bottom ball to the eye, which the model
 // fills: 1.8 m tall, skull centred on the eye. Network state:
-// [x, y, z, yaw, pitch, shots, len, lean], where x, y, z is the bottom ball's centre and len / lean place the top
-// ball (their eye), and the key of the gun they hold, added by the server. Drawn state slides from where it is drawn
+// [x, y, z, yaw, pitch, shots, len, 0], where x, y, z is the bottom ball's centre and len is how far above it the
+// top ball (their eye) is, and the key of the gun they hold, added by the server. Drawn state slides from where it is drawn
 // to the newest network state over INTERP_MS.
 const INTERP_MS = 100;
 const DRAW_FAR = 120; // m: players farther away are only drawn while nothing hides them
@@ -20,6 +21,7 @@ const DEATH_MS = 1500; // the death animation shows this long, then the body goe
 const FADE = 0.15; // s to blend from one animation to the next
 const SEND_S = 0.05; // s between a moving player's updates (main.js)
 const SPEED_MS = 200;
+const TUCK_AFTER = 500, DUST_MS = 230; // ms: sprinters tuck the gun away this long after a shot; time between dust puffs
 const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
 const TEAM_COLORS = [0x2f6fff, 0xff4040];
 const ATLAS = MODEL.scene.getObjectByProperty('isMesh', true).material.map.image; // 48 x 8: six 8 px colour swatches
@@ -39,6 +41,32 @@ for (const clip of HOLDS) {
     CLIPS[name] = part(clip, false);
     CLIPS[name + '_legs'] = part(clip, true);
   } else CLIPS[name] = AnimationUtils.makeClipAdditive(clip.clone(), name === 'weapon_equip' ? 15 : 0, clip, 30); // what it adds to a hold; a copy, as clips share their numbers
+}
+// Sprinting: the gun tucked across the chest ('ar_tuck'), worked out from how they hold it: the body bends forward, the
+// gun goes to the chest with its muzzle to their left, and both arms follow with the same grip on it. (The pistol
+// has only the right hand on it.) TUCK: how the gun moves from its hold, in metres: to their left, up, forward.
+const TUCK = { pistol: [0.06, 0, -0.1], smg: [-0.02, 0.02, -0.04], ar: [-0.04, 0.02, -0.03], lmg: [-0.06, 0.02, -0.02], dmr: [-0.06, 0.02, -0.03], shotgun: [-0.06, 0.02, -0.03] };
+const TUCK_TURN = new Quaternion().setFromEuler(new Euler(0.16, 0.95, 0, 'YXZ')), BEND = 0.28, X = new Vector3(1, 0, 0);
+for (const key in TUCK) {
+  const model = clone(MODEL.scene), mixer = new AnimationMixer(model), bone = name => model.getObjectByName(name), q = new Quaternion(), p = new Vector3(), s = new Vector3();
+  for (const name of ['_hold', '_hold_legs']) mixer.clipAction(CLIPS[key + name]).play();
+  mixer.update(0);
+  model.updateMatrixWorld(true);
+  const gun = bone('weapon_r'), away = gun.matrixWorld.clone().invert(), sides = key === 'pistol' ? ['r'] : ['r', 'l'];
+  const grips = sides.map(side => away.clone().multiply(bone('hand_' + side).matrixWorld));
+  const to = new Matrix4().compose(gun.getWorldPosition(p).add(s.fromArray(TUCK[key])), TUCK_TURN, gun.getWorldScale(new Vector3()));
+  turnBy(bone('spine_01'), new Quaternion().setFromAxisAngle(X, BEND));
+  turnBy(bone('head'), new Quaternion().setFromAxisAngle(X, -BEND * 0.8)); // still looking ahead
+  const moved = ['spine_01', 'head'];
+  sides.forEach((side, i) => {
+    const arm = ['upperarm_', 'lowerarm_', 'hand_'].map(n => n + side);
+    grips[i].premultiply(to).decompose(p, q, s);
+    reach(...arm.map(bone), p);
+    face(bone(arm[2]), q);
+    moved.push(...arm);
+  });
+  const same = CLIPS[key + '_hold'].tracks.filter(t => !moved.some(n => t.name === n + '.quaternion'));
+  CLIPS[key + '_tuck'] = new AnimationClip(key + '_tuck', 1, [...same, ...moved.map(n => new QuaternionKeyframeTrack(n + '.quaternion', [0], bone(n).quaternion.toArray()))]);
 }
 const ONCE = /Jump|Death|shoot|reload|equip/, STAYS = /Jump|Death|reload/; // played once; and of those, kept at the last frame
 // When the gun goes and comes back in a purple poof, in seconds of its reload clip.
@@ -76,13 +104,11 @@ function addRemote(id) {
   model.position.y = -0.35; // feet below the bottom ball's centre
   const mixer = new AnimationMixer(model);
   const group = new Group(); // at the bottom ball, turned to their yaw
-  const tilt = new Group(); // leans around the bottom ball
-  tilt.add(model);
-  group.add(tilt);
+  group.add(model);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, tilt, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], color: -1, label: null, name: '', enemy: true, alive: false,
-    diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, t0: 0, eye: new Vector3(), from: new Float64Array(8), to: new Float64Array(8) };
+  const r = { id, group, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], firedAt: 0, dustAt: 0, color: -1, label: null, name: '', enemy: true, alive: false,
+    diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, t0: 0, eye: new Vector3(), from: new Float64Array(7), to: new Float64Array(7) };
   remotes.push(r);
   return r;
 }
@@ -145,13 +171,13 @@ function poofAt(r) {
   poof(at3, r.gun.userData.key === 'pistol' ? 1.6 : 2.6, world);
 }
 
-// The animation for how they move: speeds in m/s (walking tops out at 6.25, sprinting at 8.75).
+// The animation for how they move: speeds in m/s (walking tops out at 6.25, sprinting at 8.75, with the LMG at 7.4).
 function moving(r) {
   if (r.vy > 4) return 'Jump';
   if (r.vy < -4) return 'Fall';
   const still = r.speed < 0.5;
   if (r.to[6] < 0.75) return still ? 'Crouch_Idle' : 'Crouch_Walk';
-  return still ? r.gun.userData.key + '_hold_legs' : r.speed < 4 ? 'Walk' : r.speed < 7.5 ? 'Run' : 'Sprint';
+  return still ? r.gun.userData.key + '_hold_legs' : r.speed < 4 ? 'Walk' : r.speed < 6.9 ? 'Run' : 'Sprint';
 }
 
 function removeAt(i) {
@@ -202,7 +228,7 @@ export function setRemote(id, a, now) {
     r.wx = a[0]; r.wz = a[2]; r.wt = now;
   }
   const k = progress(r, now);
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 7; i++) {
     r.from[i] = shown ? at(r, i, k) : a[i];
     r.to[i] = a[i];
   }
@@ -222,6 +248,7 @@ export function setRemote(id, a, now) {
     act(r, 'weapon_equip').reset().play();
     poofAt(r);
   }
+  if (fired) r.firedAt = now;
   if (fired && !early) act(r, r.gun.userData.key + '_shoot').reset().play();
   return fired ? r : null;
 }
@@ -256,7 +283,7 @@ function setLabel(r, name) {
 }
 
 // Every frame: place and animate each avatar, and set its eye (the top of its hitbox, for shots and aim assist).
-// r.alive: can be shot. group.visible: alive or still falling over. tilt.visible (the body) and the label: drawn.
+// r.alive: can be shot. group.visible: alive or still falling over. model.visible (the body) and the label: drawn.
 export function updateRemotes(now) {
   const dt = Math.min(0.1, (now - lastNow) / 1000);
   lastNow = now;
@@ -265,22 +292,28 @@ export function updateRemotes(now) {
     if (!r.alive && now - r.diedAt > DEATH_MS) r.group.visible = false;
     if (!r.group.visible) continue;
     if (r.alive && now - r.t0 > 150) { r.speed = r.vy = 0; play(r, 'legs', moving(r)); } // standing still sends nothing
-    const yaw = at(r, 3, k), len = at(r, 6, k), lean = at(r, 7, k);
+    const yaw = at(r, 3, k), len = at(r, 6, k);
     r.group.position.set(at(r, 0, k), at(r, 1, k), at(r, 2, k));
     r.group.rotation.y = yaw;
-    r.tilt.rotation.z = -Math.atan2(lean, len);
     r.label.position.y = len + 0.6;
-    r.eye.set(Math.cos(yaw) * lean, len, -Math.sin(yaw) * lean).add(r.group.position);
-    r.tilt.visible = r.group.position.distanceTo(eye) < DRAW_FAR || sees(eye, r.eye);
-    r.label.visible = r.alive && r.tilt.visible && len > 0.75; // crouched or sliding, the name would show over low cover
-    if (!r.tilt.visible) continue;
+    r.eye.copy(r.group.position).y += len;
+    r.model.visible = r.group.position.distanceTo(eye) < DRAW_FAR || sees(eye, r.eye);
+    r.label.visible = r.alive && r.model.visible && len > 0.75; // crouched or sliding, the name would show over low cover
+    if (!r.model.visible) continue;
+    const sprint = r.legs === 'Sprint';
+    if (/hold|tuck/.test(r.top)) play(r, 'top', r.gun.userData.key + (sprint && now - r.firedAt > TUCK_AFTER ? '_tuck' : '_hold'));
+    if (sprint && now > r.dustAt) {
+      r.dustAt = now + DUST_MS;
+      at3.copy(r.group.position).y -= RADIUS - 0.08;
+      footDust(at3);
+    }
     r.mixer.update(dt);
     if (r.top.endsWith('_reload')) {
       const a = act(r, r.top);
       if (a.time >= r.poofs[0]) { r.poofs.shift(); poofAt(r); }
       if (!a.isRunning()) hold(r);
     }
-    fitToHitbox(r, len, lean);
+    fitToHitbox(r, len);
   }
 }
 
@@ -288,7 +321,7 @@ export function updateRemotes(now) {
 // it. They lower it by only 0.2 m in a crouch while the eye drops 0.7 m, so the body under the skull is squashed until
 // it fits; the skull keeps its size. The dead fall over at full size.
 const body = new Matrix4(), head = new Matrix4(), unsquash = new Matrix4(), neck = new Vector3(), skull = new Vector3();
-function fitToHitbox(r, len, lean) {
+function fitToHitbox(r, len) {
   body.identity(); // from the bone the head sits on to the whole model
   for (let o = r.head.parent; o !== r.model; o = o.parent) {
     o.updateMatrix();
@@ -297,7 +330,7 @@ function fitToHitbox(r, len, lean) {
   head.compose(r.head.position, r.head.quaternion, r.head.scale).premultiply(body); // the head as animated
   neck.setFromMatrixPosition(head).multiplyScalar(SCALE); // above the feet and ahead of them, in metres
   skull.copy(SKULL).applyMatrix4(head).multiplyScalar(SCALE);
-  const squash = r.alive ? (RADIUS + Math.hypot(len, lean) - (skull.y - neck.y)) / neck.y : 1;
+  const squash = r.alive ? (RADIUS + len - (skull.y - neck.y)) / neck.y : 1;
   r.model.scale.y = SCALE * squash;
   r.model.position.x = r.alive ? skull.x : 0; // the model is turned round in its group, so this moves it back
   r.model.position.z = r.alive ? skull.z : 0;

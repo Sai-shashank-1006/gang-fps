@@ -3,8 +3,8 @@ import { settings } from './settings.js';
 export const isTouch = matchMedia('(pointer: coarse)').matches;
 document.body.classList.toggle('touch', isTouch);
 
-// x = strafe, y = forward, both in [-1, 1]; yaw/pitch in radians; lean -1 left, 0, 1 right; aim = aiming down sights.
-export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, sprint: false, crouch: false, lean: 0, aim: false };
+// x = strafe, y = forward, both in [-1, 1]; yaw/pitch in radians; aim = aiming down sights.
+export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, sprint: false, crouch: false, aim: false };
 
 const MOUSE_SENS = 0.0022, TOUCH_SENS = 0.005; // radians per pixel at speed 1
 const DEG = Math.PI / 180;
@@ -56,17 +56,15 @@ $('resume').onclick = () => {
 $('leave').onclick = $('back').onclick = () => location.replace(location.pathname); // the start screen; closing the page leaves the room
 document.addEventListener('pointerlockchange', () => { showPlayPrompt(); if (!document.pointerLockElement) releaseAll(); });
 
-// Crouch, lean and sprint are held while their key or button is down, or in toggle mode (settings) flipped by
+// Crouch and sprint are held while their key or button is down, or in toggle mode (settings) flipped by
 // each press. The phone buttons light up while on. Respawning turns them all off.
-const crouchBtn = $('crouch'), sprintBtn = $('sprint'), aimBtn = $('aim'), leanBtns = document.querySelectorAll('[data-lean]');
+const crouchBtn = $('crouch'), sprintBtn = $('sprint'), aimBtn = $('aim');
 let sprintLock = false, joyId = null;
-function setToggles(crouch, lean, sprint = sprintLock) {
+function setToggles(crouch, sprint = sprintLock) {
   input.crouch = crouch;
-  input.lean = lean;
   input.sprint = sprintLock = sprint;
   crouchBtn.classList.toggle('on', crouch);
   sprintBtn.classList.toggle('on', sprint);
-  for (const b of leanBtns) b.classList.toggle('on', +b.dataset.lean === lean);
   autoRun();
 }
 // Phones: SPRINT on with the joystick left alone runs straight ahead.
@@ -74,11 +72,11 @@ function autoRun() {
   if (isTouch && joyId === null) { input.x = 0; input.y = sprintLock ? 1 : 0; }
 }
 export function resetToggles() {
-  setToggles(false, 0, false);
+  setToggles(false, false);
   aimBtn.classList.toggle('on', input.aim = false);
 }
 
-// PC: keys as set in Settings (WASD, space, Shift, C, Q/E by default; never Ctrl: Ctrl+W closes the tab),
+// PC: keys as set in Settings (WASD, space, Shift, C by default; never Ctrl: Ctrl+W closes the tab),
 // pointer-lock mouse look, left button fires, right button aims down sights while held.
 const K = settings.keys;
 let keys = {};
@@ -86,10 +84,8 @@ function onKey(e) {
   if (e.target.tagName === 'INPUT') return;
   const down = e.type === 'keydown', code = e.code;
   if (down && !e.repeat) {
-    const lean = code === K.leanR ? 1 : code === K.leanL ? -1 : 0;
-    if (code === K.crouch && settings.crouchToggle) setToggles(!input.crouch, input.lean);
-    if (code === K.sprint && settings.sprintToggle) setToggles(input.crouch, input.lean, !sprintLock);
-    if (lean && settings.leanToggle) setToggles(input.crouch, input.lean === lean ? 0 : lean);
+    if (code === K.crouch && settings.crouchToggle) setToggles(!input.crouch);
+    if (code === K.sprint && settings.sprintToggle) setToggles(input.crouch, !sprintLock);
   }
   keys[code] = down;
   input.x = (keys[K.right] ? 1 : 0) - (keys[K.left] ? 1 : 0);
@@ -97,7 +93,6 @@ function onKey(e) {
   input.jump = !!keys[K.jump];
   if (!settings.crouchToggle) input.crouch = !!keys[K.crouch];
   if (!settings.sprintToggle) input.sprint = !!keys[K.sprint];
-  if (!settings.leanToggle) input.lean = (keys[K.leanR] ? 1 : 0) - (keys[K.leanL] ? 1 : 0);
 }
 addEventListener('keydown', onKey);
 addEventListener('keyup', onKey);
@@ -157,7 +152,7 @@ if (isTouch) {
   joy.hidden = true;
   document.addEventListener('gesturestart', e => e.preventDefault()); // iOS pinch-zoom
 
-  // A crouch, lean or sprint button: in toggle mode a tap flips it; in hold mode it is on while pressed.
+  // The crouch or sprint button: in toggle mode a tap flips it; in hold mode it is on while pressed.
   function press(e, toggle, on, set) {
     if (toggle) return set(!on);
     set(true);
@@ -165,10 +160,9 @@ if (isTouch) {
   }
 
   pad.addEventListener('pointerdown', e => {
-    const t = e.target, lean = +t.dataset.lean, flag = t.dataset.hold;
-    if (lean) return press(e, settings.leanToggle, input.lean === lean, on => setToggles(input.crouch, on ? lean : 0));
-    if (t === crouchBtn) return press(e, settings.crouchToggle, input.crouch, on => setToggles(on, input.lean));
-    if (t === sprintBtn) return press(e, settings.sprintToggle, sprintLock, on => setToggles(input.crouch, input.lean, on));
+    const t = e.target, flag = t.dataset.hold;
+    if (t === crouchBtn) return press(e, settings.crouchToggle, input.crouch, on => setToggles(on));
+    if (t === sprintBtn) return press(e, settings.sprintToggle, sprintLock, on => setToggles(input.crouch, on));
     if (t === aimBtn) return aimBtn.classList.toggle('on', input.aim = !input.aim);
     if (t === pauseBtn) { paused = true; return showPlayPrompt(); }
     if (flag) {

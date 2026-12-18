@@ -81,11 +81,8 @@ canvas { display: block; }
 #touch #sprint { --d: 64; --r: 124; --b: 104; --f: 11; }
 #touch #reload { --d: 56; --r: 200; }
 #touch #aim { --d: 64; --r: 200; --b: 100; --f: 12; }
-#touch #pause, #touch [data-lean] { right: auto; bottom: auto; left: calc(var(--l) * var(--u) + var(--sl)); top: calc(var(--t) * var(--u) + var(--st)); }
+#touch #pause { right: auto; bottom: auto; left: calc(var(--l) * var(--u) + var(--sl)); top: calc(var(--t) * var(--u) + var(--st)); }
 #touch #pause { --d: 44; --l: 16; --t: 8; }
-#touch [data-lean] { --d: 52; --t: 64; --f: 18; }
-#touch #leanL { --l: 16; }
-#touch #leanR { --l: 80; }
 /* moved by the player (settings.js): its centre at --x, --y of the screen, but never over an edge */
 #touch button.placed {
   right: auto !important; bottom: auto !important; transform: translate(-50%, -50%);

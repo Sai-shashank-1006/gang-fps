@@ -141,7 +141,7 @@ function aim(origin, yaw, pitch, spread) {
 }
 
 // The nearest enemy hitbox on `ray` within maxDist that no wall hides, or null. A hitbox is a capsule from the
-// bottom ball to the eye, so it shrinks when they crouch and tilts when they lean.
+// bottom ball to the eye, so it shrinks when they crouch.
 function target(maxDist) {
   hit.r = null;
   hit.dist = maxDist;

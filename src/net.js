@@ -49,12 +49,12 @@ export const send = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
 export const inviteLink = () => `${location.origin}${location.pathname}#${room.code}`;
 export const nameOf = id => room.players.find(p => p.id === id)?.name ?? '?';
 
-// [x, y, z of my bottom ball, yaw, pitch, shot count, capsule length, lean]: everything others need to draw and
-// hit me. Called 20 times a second; sends only what changed.
+// [x, y, z of my bottom ball, yaw, pitch, shot count, capsule length, 0]: everything others need to draw and
+// hit me (the 0 was peeking, and the server still counts eight). Called 20 times a second; sends only what changed.
 let lastPose = '';
 export function sendPose(shots) {
   const b = collider.start;
-  const s = `{"t":"p","p":[${b.x.toFixed(2)},${b.y.toFixed(2)},${b.z.toFixed(2)},${input.yaw.toFixed(3)},${input.pitch.toFixed(3)},${shots},${pose.len.toFixed(2)},${pose.lean.toFixed(2)}]}`;
+  const s = `{"t":"p","p":[${b.x.toFixed(2)},${b.y.toFixed(2)},${b.z.toFixed(2)},${input.yaw.toFixed(3)},${input.pitch.toFixed(3)},${shots},${pose.len.toFixed(2)},0]}`;
   if (s !== lastPose && ws.readyState === 1) ws.send(lastPose = s);
 }
 export const forgetPose = () => { lastPose = ''; };

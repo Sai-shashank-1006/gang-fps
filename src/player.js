@@ -1,11 +1,12 @@
-import { Vector3, Ray } from 'three';
+import { Vector3 } from 'three';
 import { Capsule } from 'three/addons/math/Capsule.js';
 import { input, resetToggles } from './input.js';
 import { octree } from './world.js';
 import { BASE_X } from './rules.js';
 
 // Movement: the ground speed heads straight for where the keys point (no damping, so no drift), the capsule is
-// pushed out of the octree as in three.js games_fps, plus sprint, crouch, slide, lean and wall running. The capsule is RADIUS thick; STAND / CROUCH is the gap between its two ball centres:
+// pushed out of the octree as in three.js games_fps, plus sprint, crouch, slide and wall running.
+// The capsule is RADIUS thick; STAND / CROUCH is the gap between its two ball centres:
 // 1.8 m tall standing (eye 1.45 m), 1.1 m crouched (eye 0.75 m).
 const GRAVITY = 30, JUMP = 10;
 const WALK = 6.25;        // m/s on foot; sprint, crouch and the gun's moveSpeed scale it
@@ -30,17 +31,16 @@ const WALL_LIFT = 1.5;      // m/s upward at most when getting onto the wall: th
 const WALL_JUMP = 6;        // m/s push away from the wall when jumping off it (plus a normal jump upward)
 const WALL_FACING = 0.8;    // how straight at the wall you may look and still run on it (cosine)
 const WALL_ROLL = 0.12;     // rad the view tilts away from the wall
-const LEAN = 0.45, LEAN_ROLL = 0.15, WALL_GAP = 0.3; // eye shift (m), camera roll (rad), eye kept this far from walls
-const POSE_RATE = 7; // crouch and lean take 1/7 s
+const POSE_RATE = 7; // crouching takes 1/7 s
 
 export const collider = new Capsule(new Vector3(), new Vector3(), RADIUS);
-export const eye = new Vector3(); // the camera: top ball centre, moved sideways by leaning
-export const pose = { len: STAND, lean: 0, roll: 0 }; // sent to others, so they draw and hit me as I stand
+export const eye = new Vector3(); // the camera: the top ball's centre
+export const pose = { len: STAND, roll: 0 }; // sent to others, so they draw and hit me as I stand
 export const EYE = RADIUS + STAND; // standing eye height above the feet
-const vel = new Vector3(), move = new Vector3(), ray = new Ray();
+const vel = new Vector3(), move = new Vector3();
 const headroom = new Capsule(new Vector3(), new Vector3(), RADIUS - 0.05); // thinner, so walls beside me don't count
-let airTime = 0, onFloor = false, crouch = 0, lean = 0, slide = 0, wasCrouch = false;
-let wallRun = 0, wallUsed = false, sinceWall = 1, jumpWas = false, wallRoll = 0; // wallRun: s left on the wall
+let airTime = 0, onFloor = false, crouch = 0, slide = 0, wasCrouch = false;
+let wallRun = 0, wallUsed = false, sinceWall = 1, jumpWas = false; // wallRun: s left on the wall
 const wallN = new Vector3(); // the wall's normal, flat, pointing away from it
 
 // Puts the player's feet at pos, standing, facing the arena centre.
@@ -49,7 +49,7 @@ export function placePlayer(pos) {
   collider.end.set(pos.x, pos.y + RADIUS + STAND, pos.z);
   vel.set(0, 0, 0);
   airTime = wallRun = 0;
-  crouch = lean = slide = 0;
+  crouch = slide = 0;
   resetToggles();
   input.yaw = Math.atan2(pos.x, pos.z);
   input.pitch = 0;
@@ -134,7 +134,7 @@ function steer(tx, tz, step) {
   vel.z += dz * k;
 }
 
-// Once a frame, after moving: slide, crouch and lean head toward what the input asks, as far as the world allows.
+// Once a frame, after moving: slide and crouch head toward what the input asks, as far as the world allows.
 export function updatePose(dt) {
   if (input.crouch && !wasCrouch && sprinting() && onFloor && Math.hypot(vel.x, vel.z) > SLIDE_FROM) {
     slide = SLIDE_TIME;
@@ -150,21 +150,10 @@ export function updatePose(dt) {
   crouch = approach(crouch, target, POSE_RATE * dt);
   collider.end.y = collider.start.y + STAND - crouch * (STAND - CROUCH);
 
-  lean = approach(lean, input.lean, POSE_RATE * dt);
-  const dir = Math.sign(lean), rx = Math.cos(input.yaw) * dir, rz = -Math.sin(input.yaw) * dir; // toward the lean
-  let side = Math.abs(lean) * LEAN;
-  if (side) {
-    ray.origin.copy(collider.end);
-    ray.direction.set(rx, 0, rz);
-    const wall = octree.rayIntersect(ray);
-    if (wall) side = Math.min(side, Math.max(0, wall.distance - WALL_GAP));
-  }
-  eye.set(rx * side, 0, rz * side).add(collider.end);
+  eye.copy(collider.end);
   pose.len = collider.end.y - collider.start.y;
-  pose.lean = side * dir;
   const wallSide = Math.cos(input.yaw) * wallN.x - Math.sin(input.yaw) * wallN.z; // +1: the wall is on my left
-  wallRoll = approach(wallRoll, wallRun > 0 ? -wallSide * WALL_ROLL : 0, dt);  // tilt away from it over ~0.1 s
-  pose.roll = -pose.lean / LEAN * LEAN_ROLL + wallRoll;
+  pose.roll = approach(pose.roll, wallRun > 0 ? -wallSide * WALL_ROLL : 0, dt); // tilt away from it over ~0.1 s
 }
 
 function blockedAbove() {

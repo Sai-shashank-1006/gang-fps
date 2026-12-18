@@ -1,10 +1,11 @@
-import { Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Group, Vector3, Quaternion, Matrix4, AnimationMixer, LoopOnce, MeshLambertMaterial, MeshBasicMaterial, BackSide } from 'three';
+import { Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, Group, Vector3, Quaternion, Matrix4, AnimationMixer, MeshLambertMaterial, MeshBasicMaterial, BackSide } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GUN_MODELS, gunMesh } from './gunmodels.js';
 import { input } from './input.js';
 import { pose, STAND, CROUCH } from './player.js';
 import { shots, heldKey, heldGun, reloadWindow } from './guns.js';
-import { view, muzzleFlash, poof, twinkle } from './effects.js';
+import { view, muzzleFlash, shell, poof, twinkle } from './effects.js';
+import { reach } from './reach.js';
 import { PALETTE } from './paint.js';
 
 // My skeleton arms and the gun in my right hand (public/arms.glb, the first-person arms of IoSkeleton.blend). They
@@ -21,7 +22,9 @@ const rig = ARMS.scene.getObjectByName('RIG_FPArms');
 rig.getObjectByProperty('isCamera', true)?.removeFromParent();
 rig.position.set(0, 0, 0);
 rig.rotation.set(0, Math.PI, 0); // made facing away from their camera: turned round, the hands are in front of it
+const upperL = rig.getObjectByName('upperarm_l'), foreL = rig.getObjectByName('forearm_l'), handL = rig.getObjectByName('hand_l');
 const holder = new Group(); // moves the arms as a whole: bob, recoil, aiming, the reload's dip
+holder.rotation.order = 'ZYX';
 holder.add(rig);
 viewScene.add(holder);
 const skin = rig.getObjectByProperty('isSkinnedMesh', true);
@@ -34,7 +37,6 @@ skin.frustumCulled = ink.frustumCulled = false;
 
 const mixer = new AnimationMixer(rig), acts = {};
 for (const clip of ARMS.animations) acts[clip.name.slice(3)] = mixer.clipAction(clip); // FP_Idle → Idle
-for (const once of [acts.Peek_Left, acts.Peek_Right]) { once.setLoop(LoopOnce); once.clampWhenFinished = true; }
 let anim = 'Idle';
 acts.Idle.play();
 mixer.update(0);
@@ -55,9 +57,16 @@ const hand = rig.getObjectByName('hand_r'), gun = gunMesh('ar'), gunAt = new Gro
 const LEFT = { ar: [-0.05, -0.075, 0.2], smg: [-0.05, -0.07, 0.15], lmg: [-0.07, -0.085, 0.24], dmr: [-0.05, -0.075, 0.25], shotgun: [-0.05, -0.08, 0.21], pistol: [-0.06, -0.1, -0.02] };
 const HIP = [0.035, -0.035, -0.13]; // the arms a little lower, further right and further off than in Blender
 const HIP_YAW = 0.06, ADS_Z = 0.06, SIGHT_GAP = 0.006; // turned a little toward the crosshair; aiming: pulled closer, the sights just under the crosshair
-const AIM_TIME = 0.12, SWITCH_TIME = 0.25, RUN_TIME = 0.15; // s to move into each pose
+const AIM_TIME = 0.12, SWITCH_TIME = 0.25, RUN_TIME = 0.2; // s to move into each pose
+// Sprinting: the gun tucked across my chest. Where its grip goes (view space), its turn to the left, its muzzle's lift (rad).
+const RUN_AT = new Vector3(0.13, -0.215, -0.45), RUN_TURN = 1.15, RUN_LIFT = 0.13;
+const RUN_SHOULDER = new Vector3(-0.2, -0.4, -0.08); // and my left shoulder, so that arm comes up from the lower left
+const SHOULDER = upperL.position.clone(); // where it is otherwise, on its own bone
+const RUN_AFTER = 0.35; // s: the gun stays up this long after a shot
 const POOF_OUT = 0.17, POOF_BACK = 0.4, POP = 0.24; // reload, s: gone after, poof again before the end, grows back in the last
 let key = '', aim = 0, raise = 0, run = 0, kick = 0, lastShots = 0, step = 0, bob = 0, sway = 0, lastYaw = 0, flashLight = 0;
+const myMuzzle = new Vector3(); // where my muzzle is (view space), or would be with the gun up: shots come from there
+let sinceShot = 9;
 let reloadFrom = 0, poofedBack = false, twinkleIn = 0;
 const toward = (v, target, rate) => v + Math.max(-rate, Math.min(rate, target - v));
 const v = new Vector3(), middle = new Vector3(), sight = new Vector3();
@@ -76,16 +85,18 @@ export function updateViewModel(dt, now) {
     gunMesh(key = heldKey(), gun);
     raise = 1;
   }
-  const moving = Math.hypot(input.x, input.y) > 0.1, running = input.sprint && input.y > 0 && !input.aim && !input.fire;
-  play(input.lean < 0 ? 'Peek_Left' : input.lean > 0 ? 'Peek_Right' : pose.len < (STAND + CROUCH) / 2 ? 'Crouch_Idle' : running && moving ? 'Sprint' : 'Idle');
+  const moving = Math.hypot(input.x, input.y) > 0.1, running = input.sprint && input.y > 0 && !input.aim && !input.fire && sinceShot > RUN_AFTER && !reloadWindow() && pose.len > (STAND + CROUCH) / 2;
+  play(pose.len < (STAND + CROUCH) / 2 ? 'Crouch_Idle' : 'Idle');
   mixer.update(dt);
 
   aim = toward(aim, input.aim ? 1 : 0, dt / AIM_TIME);
   raise = Math.max(0, raise - dt / SWITCH_TIME);
-  run = toward(run, running ? 1 : 0, dt / RUN_TIME);
-  if (shots !== lastShots) { // a shot: kick back, flash at the muzzle, light up the hands
+  run = toward(run, running ? 1 : 0, dt / RUN_TIME * (input.aim ? 2.5 : 1));
+  sinceShot += dt;
+  const fired = shots !== lastShots;
+  if (fired) { // a shot: the gun is up at once, kicks back and lights up the hands
     kick = Math.min(1.5, kick + 0.3 + g.kick * 0.15);
-    muzzleFlash(view, gun.localToWorld(v.copy(model.muzzle)), g.pellets ? 0.2 : 0.14);
+    run = sinceShot = 0;
     flashLight = 1;
   }
   lastShots = shots;
@@ -120,13 +131,21 @@ export function updateViewModel(dt, now) {
   const pop = r && left < POP ? 1 - left / POP : 1; // 0 → 1 as it grows back, a little too big halfway
   gun.scale.setScalar(r && t >= POOF_OUT ? Math.max(0.05, pop + Math.sin(pop * Math.PI) * 0.35) : 1);
 
-  const hold = 1 - aim;
+  const hold = 1 - aim, tuck = run * run * (3 - 2 * run);
   holder.position.set(
-    HIP[0] * hold + Math.sin(step) * 0.008 * bob + sway * 0.3 - run * 0.03,
-    HIP[1] * hold - Math.abs(Math.cos(step)) * 0.008 * bob - raise * 0.2 - dip * 0.04 - run * 0.02,
+    HIP[0] * hold + Math.sin(step) * 0.008 * bob + sway * 0.3,
+    HIP[1] * hold - Math.abs(Math.cos(step)) * 0.008 * bob - raise * 0.2 - dip * 0.04,
     HIP[2] * hold + kick * 0.04,
   );
-  holder.rotation.set(kick * 0.06 - raise * 0.6 - dip * 0.3, HIP_YAW * hold - sway + run * 0.3, dip * 0.25);
+  holder.rotation.set(kick * 0.06 - raise * 0.6 - dip * 0.3, HIP_YAW * hold - sway + tuck * RUN_TURN, dip * 0.25 - tuck * RUN_LIFT);
+  if (tuck) { // sprinting: the arms turn about the gun's grip, which swings from side to side with my steps
+    holder.updateMatrixWorld(true);
+    v.copy(RUN_AT).sub(gunAt.getWorldPosition(middle));
+    v.x += Math.sin(step) * 0.022 * bob;
+    v.y -= Math.abs(Math.cos(step)) * 0.018 * bob + raise * 0.2;
+    holder.position.addScaledVector(v, tuck);
+    holder.rotation.z += Math.sin(step) * 0.04 * bob * tuck;
+  }
   // Aiming: the whole arm moves so that the sights sit on the crosshair.
   holder.updateMatrixWorld(true);
   gun.localToWorld(sight.set(0, model.geometry.boundingBox.max.y, 0.05));
@@ -135,32 +154,26 @@ export function updateViewModel(dt, now) {
   holder.position.z += ADS_Z * aim;
   holder.visible = !(g.scope && aim > 0.9); // looking through the DMR scope
   holder.updateMatrixWorld(true);
-  if (gun.visible) reach(gun.localToWorld(v.fromArray(LEFT[key])));
-}
-
-// Bends the left arm so that its wrist is at `to` (view space): the elbow stays on the side it already bends to.
-const upper = rig.getObjectByName('upperarm_l'), fore = rig.getObjectByName('forearm_l'), wrist = rig.getObjectByName('hand_l');
-const S = new Vector3(), E = new Vector3(), W = new Vector3(), dir = new Vector3(), bend = new Vector3(), E2 = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), a1 = new Vector3(), a2 = new Vector3();
-function turnBone(bone, from, to) { // turns the bone, in the world, so that direction `from` becomes `to`
-  q.setFromUnitVectors(from.normalize(), to.normalize()).multiply(bone.getWorldQuaternion(q2));
-  bone.quaternion.copy(bone.parent.getWorldQuaternion(q2).invert().multiply(q));
-  bone.updateMatrixWorld(true);
-}
-function reach(to) {
-  upper.getWorldPosition(S); fore.getWorldPosition(E); wrist.getWorldPosition(W);
-  const a = E.distanceTo(S), b = W.distanceTo(E), d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, to.distanceTo(S)));
-  dir.subVectors(to, S).normalize();
-  bend.subVectors(E, S).addScaledVector(dir, -dir.dot(a1.subVectors(E, S))).normalize();
-  const x = (a * a - b * b + d * d) / (2 * d);
-  E2.copy(S).addScaledVector(dir, x).addScaledVector(bend, Math.sqrt(Math.max(0, a * a - x * x)));
-  turnBone(upper, a1.subVectors(E, S), a2.subVectors(E2, S));
-  wrist.getWorldPosition(W);
-  turnBone(fore, a1.subVectors(W, E2), a2.subVectors(to, E2));
+  if (gun.visible) {
+    v.fromArray(LEFT[key]);
+    upperL.position.copy(SHOULDER);
+    if (tuck && key !== 'pistol') {
+      v.x -= 2 * v.x * tuck; // the hand holds it from the side that faces me
+      upperL.position.lerp(upperL.parent.worldToLocal(middle.copy(RUN_SHOULDER)), tuck);
+    }
+    upperL.updateMatrixWorld(true);
+    reach(upperL, foreL, handL, gun.localToWorld(v));
+  }
+  if (!tuck) gun.localToWorld(myMuzzle.copy(model.muzzle));
+  if (fired) {
+    muzzleFlash(view, myMuzzle, g.pellets ? 0.2 : 0.14);
+    shell(gunAt.localToWorld(v.set(-0.03, 0.05, 0.06))); // out of its right side
+  }
 }
 
 // Where my muzzle shows on screen, as a point in the world `dist` metres from my eye: tracers start there.
 export function muzzleInWorld(camera, out, dist = 0.7) {
-  gun.localToWorld(out.copy(GUN_MODELS[heldKey()].muzzle)).project(viewCam);
+  out.copy(myMuzzle).project(viewCam);
   out.z = 0.5;
   out.unproject(camera).sub(camera.position).setLength(dist).add(camera.position);
   return out;

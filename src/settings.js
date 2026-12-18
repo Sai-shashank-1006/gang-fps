@@ -3,18 +3,18 @@
 const touch = matchMedia('(pointer: coarse)').matches;
 const KEYS = {
   forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft',
-  crouch: 'KeyC', leanL: 'KeyQ', leanR: 'KeyE', reload: 'KeyR',
+  crouch: 'KeyC', reload: 'KeyR',
 };
 const NAMES = {
   forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', sprint: 'Sprint',
-  crouch: 'Crouch', leanL: 'Peek left', leanR: 'Peek right', reload: 'Reload',
+  crouch: 'Crouch', reload: 'Reload',
 };
 const saved = JSON.parse(localStorage.getItem('settings') || '{}');
 // look / ads / gyroSens: multipliers. The toggles start as each device had them: phones toggle, PC holds.
 export const settings = {
   look: 1, ads: 0.6, gyro: false, gyroSens: 1, assist: true,
-  crouchToggle: touch, leanToggle: touch, sprintToggle: touch, layout: {},
-  ...saved, keys: { ...KEYS, ...saved.keys },
+  crouchToggle: touch, sprintToggle: touch, layout: {},
+  ...saved, keys: Object.fromEntries(Object.entries(KEYS).map(([a, key]) => [a, saved.keys?.[a] ?? key])),
 };
 const save = () => localStorage.setItem('settings', JSON.stringify(settings));
 
@@ -55,7 +55,6 @@ if (touch) {
   flip('Aim assist', 'assist', 'Off', 'On');
 }
 flip('Crouch mode', 'crouchToggle', 'Hold', 'Toggle');
-flip('Peek mode', 'leanToggle', 'Hold', 'Toggle');
 flip('Sprint mode', 'sprintToggle', 'Hold', 'Toggle');
 
 // PC keys: pick an action, then press its new key (Esc cancels). A key another action had swaps over to it.
