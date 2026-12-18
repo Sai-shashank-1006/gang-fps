@@ -85,5 +85,5 @@ setInterval(() => tell({ ping: performance.now() }), PING_MS);
 // half of mine there and back and half of theirs, which I take to be as long as mine.
 export function delayFrom(id) {
   const p = peers.get(id);
-  return Math.round(p?.pc.connectionState === 'connected' && p.ping ? p.ping / 2 : room.ping);
+  return Math.ceil(p?.pc.connectionState === 'connected' && p.ping ? p.ping / 2 : room.ping); // never 0, which means not known yet
 }
