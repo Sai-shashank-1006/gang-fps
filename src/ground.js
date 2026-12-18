@@ -1,4 +1,4 @@
-import { Mesh, PlaneGeometry, ShaderMaterial, CanvasTexture, DataTexture, LinearFilter, SRGBColorSpace, UniformsLib, UniformsUtils, Vector2 } from 'three';
+import { Mesh, PlaneGeometry, ShaderMaterial, DataTexture, LinearFilter, SRGBColorSpace, UniformsLib, UniformsUtils } from 'three';
 import { canvas, dice, paving, skullFace } from './paint.js';
 import { MAP_X, MAP_Z } from './rules.js';
 import { LIGHT } from './sky.js';

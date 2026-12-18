@@ -18,7 +18,7 @@ export function dice(seed) {
   };
 }
 
-function canvas(w, h = w) {
+export function canvas(w, h = w) {
   const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
   g.lineCap = g.lineJoin = 'round';
   return g;
@@ -214,16 +214,16 @@ export function paving() {
 // --- Stickers: one sheet of everything stuck onto walls and floor: graffiti, signs, cracks, cobwebs, team marks. ---
 // Each is [x, y, width, height] in pixels on the sheet. White ones (w…) are tinted where they are used.
 export const STICKER = {
-  bonk: [0, 0, 512, 208], boo: [512, 0, 256, 176], rip: [768, 0, 256, 176], graveyard: [0, 208, 512, 112], warehouse: [0, 320, 512, 112],
-  skull: [512, 176, 256, 256], wskull: [768, 176, 256, 256], crack: [0, 432, 224, 224], web: [224, 432, 224, 224],
+  bonk: [0, 0, 512, 208], boo: [512, 0, 256, 176], graveyard: [0, 208, 512, 112], warehouse: [0, 320, 512, 112],
+  wskull: [768, 176, 256, 256], crack: [0, 432, 224, 224], web: [224, 432, 224, 224],
   crown: [736, 432, 160, 144], aim: [896, 432, 128, 144], peek: [0, 656, 256, 192], xskull: [256, 656, 128, 128],
   xbones: [384, 656, 144, 144], ghost: [528, 656, 100, 148], warrow: [628, 656, 108, 148], wring: [0, 848, 176, 176], wbar: [176, 848, 256, 64],
   naps: [432, 848, 304, 176], bones: [176, 912, 256, 112],
 };
 export const SHEET = 1024;
 
-// The game's own skull, drawn flat: an ivory face with angry eyes.
-export function skullFace(g, cx, cy, s, bone = IVORY, dark = INK, line = INK) {
+// The game's own skull, drawn flat: the colours of its face, of its angry eyes and of the line around it.
+export function skullFace(g, cx, cy, s, bone, dark, line) {
   const P = (pts, c) => { g.beginPath(); for (const [x, y] of pts) g.lineTo(cx + x * s, cy + y * s); g.closePath(); g.fillStyle = c; g.fill(); };
   const head = [[-0.62, -0.72], [-0.2, -0.92], [0.28, -0.9], [0.68, -0.66], [0.86, -0.2], [0.8, 0.2], [0.5, 0.44], [0.46, 0.8], [-0.44, 0.82], [-0.5, 0.46], [-0.8, 0.24], [-0.88, -0.2]];
   g.beginPath();
@@ -281,10 +281,6 @@ export async function stickers() {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const [n, text] of [['graveyard', 'GRAVEYARD'], ['warehouse', 'WAREHOUSE']]) { g.font = '82px Bangers, Impact, sans-serif'; g.lineWidth = 12; g.strokeStyle = INK; g.fillStyle = IVORY; g.strokeText(text, ...mid(S[n]), 480); g.fillText(text, ...mid(S[n]), 480); }
-  g.font = '92px Bangers, Impact, sans-serif';
-  g.fillStyle = 'rgba(23, 20, 29, 0.85)'; // cut into the stone
-  g.fillText('R.I.P.', ...mid(S.rip), 230);
-  skullFace(g, ...mid(S.skull), 118);
   skullFace(g, ...mid(S.wskull), 124, '#fff', 'rgba(0, 0, 0, 0)', '');
   { // the white skull's eyes are holes
     const [x, y] = mid(S.wskull);
@@ -324,5 +320,3 @@ function rub(g, [x, y, w, h]) {
   g.globalAlpha = 1;
   g.globalCompositeOperation = 'source-over';
 }
-
-export { canvas };

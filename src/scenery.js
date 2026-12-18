@@ -154,7 +154,7 @@ function platform(p, { x, z, w, d, h }) {
 // The tower on it: a stone column up to where nobody can reach, where the monument (below) sits, chained to the walls.
 function column(p, { x, z, w, d }) {
   const y = 3;
-  for (const s of [-1, 1]) for (const t of [-1, 1]) chain(p.at(), [s * 1.6, 9.7, t * 1.7], [s * 12.38, 5.9, t * 15.93], 1.6, 0.3);
+  for (const s of [-1, 1]) for (const t of [-1, 1]) chain(p.at(), [s * 1.6, 9.7, t * 1.7], [s * 12.38, 5.9, t * 15.93], 1, 0.3);
   p.at(x, 0, z).box(0, y, 0, w, 6.4, d, brick(0x948aa4), 'xXzZ').box(0, y, 0, w + 0.36, 0.35, d + 0.36, stone(C.dark)).box(0, y + 0.35, 0, w + 0.2, 0.25, d + 0.2, stone(C.light));
   for (const [q, over, c] of [[6, 0.2, C.light], [9, 0.5, C.stone], [9.3, 1, C.light], [9.65, 1.6, C.pale]]) p.box(0, q, 0, w + over, 0.35, d + over, stone(c));
   for (const s of [-1, 1]) for (const t of [-1, 1]) p.box(s * w / 2, y + 0.6, t * d / 2, 0.3, 5.4, 0.3, stone(C.light), 'xXzZ');

@@ -61,7 +61,7 @@ export function crown() {
 // On a bracket from a wall behind it, or (hung = true) on a chain from above.
 export function lantern(hung = false) {
   const p = new Pile(), iron = flat(C.iron);
-  if (hung) chain(p, [0, 2, 0.36], [0, 0.66, 0.36], 0, 0.1);
+  if (hung) chain(p, [0, 1.35, 0.36], [0, 0.66, 0.36], 0, 0.1);
   else p.box(0, 0.55, 0.03, 0.18, 0.42, 0.06, iron).rod([0, 0.88, 0.04], [0, 0.88, 0.4], 0.035, 0.035, 4, iron).rod([0, 0.9, 0.36], [0, 0.66, 0.36], 0.015, 0.015, 4, iron);
   p.rod([0, 0.5, 0.36], [0, 0.7, 0.36], 0.26, 0.04, 4, iron).box(0, 0, 0.36, 0.3, 0.07, 0.3, iron);
   p.box(0, 0.07, 0.36, 0.21, 0.43, 0.21, flat(0xffb84a, { ink: false, glow: 2.2 }), 'xXzZ');
@@ -110,7 +110,7 @@ export function barrel(r = 0.42, h = 1.05) {
   return p.outline(0.028);
 }
 
-// A bare, crooked tree about 9 m high.
+// A bare, crooked tree about 9 m high; its lowest branch is out of reach.
 export function tree(seed = 1) {
   const p = new Pile(seed), r = dice(seed), look = { color: 0x54415c, ink: false, vary: 0.14 };
   const grow = (a, way, len, w, left) => {
@@ -119,10 +119,10 @@ export function tree(seed = 1) {
     if (!left) return;
     for (let i = 0, n = left > 1 ? 3 : 2; i < n; i++) {
       const t = (i / n + r() * 0.3) * 2 * Math.PI, lean = 0.45 + r() * 0.55, q = [way[0] * 0.75 + Math.cos(t) * lean, way[1] * 0.8 + r() * 0.15, way[2] * 0.75 + Math.sin(t) * lean], d = Math.hypot(...q);
-      grow(b, q.map(v => v / d), len * (0.62 + r() * 0.22), w * 0.62, left - 1);
+      grow(b, q.map(v => v / d), len * (left > 2 ? 0.46 : 0.62) * (1 + r() * 0.35), w * 0.62, left - 1);
     }
   };
-  grow([0, -0.4, 0], [0.06, 0.998, 0.03], 3.3, 0.42, 3);
+  grow([0, -0.4, 0], [0.04, 0.999, 0.02], 4.6, 0.42, 3);
   for (let i = 0; i < 4; i++) { const t = i * 1.6 + r(); p.rod([0, 0.5, 0], [Math.cos(t) * 0.9, -0.1, Math.sin(t) * 0.9], 0.26, 0, 4, look, false); } // roots
   return p.outline(0.05);
 }
@@ -161,7 +161,7 @@ export function bones(seed = 1) {
 }
 
 // --- Things strung between two points, added straight to a pile ---
-export const hang = (a, b, sag, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; });
+const hang = (a, b, sag, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; });
 export function rope(p, a, b, sag = 0.3, thick = 0.03, n = 6) {
   const q = hang(a, b, sag, n);
   for (let i = 0; i < n; i++) p.rod(q[i], q[i + 1], thick, thick, 4, bare(C.rope), false);

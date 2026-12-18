@@ -4,8 +4,9 @@ import { eye, RADIUS, STAND, CROUCH } from './player.js';
 import { sees } from './world.js';
 import { MODEL } from './model.js';
 
-// Other players: the SkullBonk skeleton (model.js) animated from how they move, tilted when they lean, their colour on its bandana, and a name tag. Shots still test the capsule from
-// the bottom ball to the eye, which the model fills: 1.8 m tall, skull centred on the eye. Network state:
+// Other players: the SkullBonk skeleton (model.js) animated from how they move, tilted when they lean, their colour
+// on its bandana, and a name tag. Shots still test the capsule from the bottom ball to the eye, which the model
+// fills: 1.8 m tall, skull centred on the eye. Network state:
 // [x, y, z, yaw, pitch, shots, len, lean], where x, y, z is the bottom ball's centre and len / lean place the top
 // ball (their eye). Drawn state slides from where it is drawn to the newest network state over INTERP_MS.
 const INTERP_MS = 100;
