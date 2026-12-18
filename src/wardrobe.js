@@ -4,13 +4,10 @@ import { HATS } from './rules.js';
 import { HAT_NAMES, wearHat } from './hats.js';
 import { MODEL, HOLDS } from './model.js';
 import { gunMesh } from './gunmodels.js';
-import { room, send } from './net.js';
 
-// Choosing my headwear. On the start screen: my skeleton, live and wearing it, and a card of hats beside it. From the
-// room and pause screens: the Headwear screen, with a picture of the skeleton in every hat. The choice is kept on this
-// device and sent to the server, which tells everyone.
+// Choosing my headwear, on the start screen only: my skeleton, live and wearing it, and a card of hats beside it. The
+// choice is kept on this device, and joining a room tells the server, which tells everyone.
 const $ = id => document.getElementById(id), SIZE = 220; // px, each picture
-const worn = {}; // the pictures of the skeleton in each hat
 export let myHat = HATS.includes(localStorage.getItem('hat')) ? localStorage.getItem('hat') : 'none';
 
 // My skeleton with its gun, breathing.
@@ -26,51 +23,39 @@ function choose(key) {
   localStorage.setItem('hat', key);
   wearHat(doll, key);
   for (const b of document.querySelectorAll('[data-hat]')) b.classList.toggle('on', b.dataset.hat === key);
-  for (const c of document.querySelectorAll('.openHats canvas')) c.getContext('2d').drawImage(worn[key], 0, 0);
   $('hatName').textContent = HAT_NAMES[key];
-  if (room.myId) send({ t: 'hat', hat: key });
 }
 
-// Takes the pictures with the game's own renderer before it draws its first frame, and fills the two lists of hats.
+// Takes the pictures with the game's own renderer before it draws its first frame, and fills the card.
 export function openWardrobe(renderer) {
   const cam = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10), box = new Box3(), mid = new Vector3(), size = new Vector3();
-  const picture = (x, y, half, color) => { // `half` metres from its middle (x, y) to its edges
+  const picture = (x, y, half) => { // `half` metres from its middle (x, y) to its edges
     cam.position.set(x, y, 4);
     cam.zoom = 1 / half;
     cam.updateProjectionMatrix();
-    renderer.setClearColor(color);
     renderer.clear();
     renderer.render(scene, cam);
     const c = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });
     c.getContext('2d').drawImage(renderer.domElement, 0, 0);
     return c;
   };
-  const button = (list, key, ...inside) => {
-    const b = list.appendChild(document.createElement('button'));
-    b.dataset.hat = key;
-    b.title = HAT_NAMES[key];
-    b.append(...inside);
-    b.onclick = () => choose(key);
-  };
   renderer.setPixelRatio(1);
   renderer.setSize(SIZE, SIZE, false);
+  renderer.setClearColor(0x21173d);
   doll.rotation.y = -0.4;
   for (const key of HATS) {
     wearHat(doll, key);
-    worn[key] = picture(0, 1.5, 0.68, 0x3a2d5c);
-    button($('hatList'), key, worn[key], HAT_NAMES[key]);
-    const hat = doll.getObjectByName('hat'); // the card's: the hat alone, or the bare skull
+    const hat = doll.getObjectByName('hat'); // shown alone; no hat: the bare skull
     skin.visible = !hat;
     if (hat) box.setFromObject(hat, true).getCenter(mid), box.getSize(size);
-    button($('hatPick'), key, hat ? picture(mid.x, mid.y, Math.max(size.x, size.y) * 0.56, 0x21173d) : picture(0, 1.3, 0.5, 0x21173d));
+    const b = $('hatPick').appendChild(document.createElement('button'));
+    b.dataset.hat = key;
+    b.title = HAT_NAMES[key];
+    b.append(hat ? picture(mid.x, mid.y, Math.max(size.x, size.y) * 0.56) : picture(0, 1.3, 0.5));
+    b.onclick = () => choose(key);
     skin.visible = true;
   }
   renderer.setClearColor(0);
-  for (const b of document.querySelectorAll('.openHats')) {
-    b.prepend(Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }));
-    b.onclick = () => { $('hats').hidden = false; };
-  }
-  $('hatsDone').onclick = () => { $('hats').hidden = true; };
   doll.getObjectByName('weapon_r').add(gun);
   choose(myHat);
 }

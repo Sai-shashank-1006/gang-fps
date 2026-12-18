@@ -231,17 +231,6 @@ input { user-select: text; -webkit-user-select: text; }
 .panel .opt input { padding: 0; border: 0; background: none; accent-color: #ffc21a; }
 .opt span { text-align: right; }
 #opts button.on { background: #ffc21a; color: #16121c; text-shadow: none; }
-/* Headwear: a picture of every hat; and the buttons that open it, which show mine */
-#hats { z-index: 20; font-size: 18px; background: radial-gradient(circle at 50% 35%, #3b2a5c, #120c1e 75%); }
-#hats .panel { width: min(860px, 96vw); padding: calc(16 * var(--m)); background: #1c1626f0; border: 4px solid #0b0910; border-radius: 12px; box-shadow: 0 8px 0 #0b0910, inset 0 0 0 2px #e8243c55; }
-#hatList { --pic: min(136px, 13vw, (100dvh - 190 * var(--m)) / 2 - 36px); display: grid; grid-template-columns: repeat(5, auto); justify-content: center; gap: calc(10 * var(--m)); padding: 4px; } /* always two rows that fit the screen */
-#hatList button { display: flex; flex-direction: column; align-items: center; padding: 4px 4px 2px; font-size: clamp(11px, 2.6vw, 20 * var(--m)); white-space: nowrap; transform: none; }
-#hatList canvas { width: var(--pic); height: var(--pic); border-radius: 5px; }
-#hatList button.on { background: #ffc21a; color: #16121c; text-shadow: none; outline: 3px solid #fff; }
-#hatsDone { background: #ffc21a !important; color: #16121c !important; text-shadow: none !important; }
-.panel .openHats { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 2px; }
-.row .openHats { flex: none; gap: 4px; padding-right: calc(10 * var(--m)); transform: none; }
-.openHats canvas { width: calc(44 * var(--m)); height: calc(44 * var(--m)); border-radius: 5px; }
 /* Phones, editing the button layout: every overlay steps aside, the buttons get dashed outlines */
 #editBar {
   display: none; position: fixed; top: calc(8px + var(--st)); left: 50%; transform: translateX(-50%); z-index: 30; gap: 8px;

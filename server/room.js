@@ -110,10 +110,6 @@ export class Room extends DurableObject {
         this.broadcast({ t: 'r', id: pl.id, g: m.g }); // the others see them reload
       }
       else this.hold(pl, m.g);
-    } else if (m.t === 'hat') { // a new hat, any time
-      if (hatOf(m.hat) === pl.hat) return;
-      pl.hat = hatOf(m.hat);
-      this.sendRoom();
     } else if (m.t === 'team' && this.phase !== 'play' && (m.team === 0 || m.team === 1)) {
       pl.team = m.team; // anyone picks their own team between matches
       this.sendRoom();
