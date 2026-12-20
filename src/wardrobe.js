@@ -58,6 +58,8 @@ export function openWardrobe(renderer) {
   renderer.setClearColor(0);
   doll.getObjectByName('weapon_r').add(gun);
   choose(myHat);
+  const on = $('hatPick').querySelector('.on'); // scrolled to the hat I wear
+  if (on) $('hatPick').scrollTop = on.offsetTop - $('hatPick').clientHeight / 2 + on.offsetHeight / 2;
 }
 
 // The start screen's stage (#stage): the fortress turns purple behind the menu, and the skeleton stands in front of it.

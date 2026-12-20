@@ -157,7 +157,11 @@ input { user-select: text; -webkit-user-select: text; }
   font: calc(34 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; text-shadow: 3px 3px 0 #0b0910; background: #d9203f;
   clip-path: polygon(3% 8%, 98% 0, 95% 45%, 100% 92%, 2% 100%, 5% 52%); /* a torn ribbon */
 }
-#hatPick { display: grid; grid-template-columns: repeat(4, var(--cell)); gap: calc(9 * var(--m)); }
+#hatPick { /* three rows show; the rest scroll */
+  position: relative; display: grid; grid-template-columns: repeat(4, var(--cell)); gap: calc(9 * var(--m)); padding: 4px 8px 4px 4px; margin: -4px -8px -4px -4px;
+  max-height: calc(3 * var(--cell) + 2 * 9 * var(--m) + 8px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  scrollbar-width: thin; scrollbar-color: #ff3b57 #0f0a20;
+}
 #hatPick button { position: relative; height: var(--cell); padding: 0; border: 3px solid #4b2f86; border-radius: 10px; background: #21173d; overflow: hidden; cursor: pointer; }
 #hatPick canvas { display: block; width: 100%; height: 100%; }
 #hatPick button.on { border-color: #ff3b57; box-shadow: 0 0 12px #ff3b57; }

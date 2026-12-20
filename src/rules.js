@@ -22,7 +22,9 @@ export const GUNS = {
 };
 
 // The headwear to choose from (hats.js draws them).
-export const HATS = ['none', 'straw', 'crown', 'pirate', 'cap', 'beanie', 'cowboy', 'wizard', 'jester', 'tophat'];
+export const HATS = ['none', 'straw', 'crown', 'pirate', 'cap', 'beanie', 'cowboy', 'wizard', 'jester', 'tophat',
+  'goggles', 'bandana', 'gasmask', 'monster', 'demon', 'bunny', 'angel', 'shark', 'dino', 'royal', 'gift', 'candy', 'piratebandana',
+  'bucket', 'pumpkin', 'cactus', 'cape', 'mushroom', 'tv', 'foxy', 'rabbit', 'pilot', 'knight', 'viking', 'sus'];
 
 // Health after healing: hp is what the last damage left, at time `hurt` (ms); healing starts regenAfter s later.
 export const healed = (hp, hurt, now) =>
