@@ -7,6 +7,7 @@ export const RULES = {
   spawnShield: 2,                          // seconds, ends when you fire
   aimAssistRange: 30,                      // metres, phones only
   respawn: 3,                              // seconds dead
+  match: 300,                              // seconds a match lasts
 };
 
 // rps = shots/sec, range in metres, spread = most degrees a pellet strays (aimSpread: while aiming). Comment = time to kill, body shots.

@@ -13,8 +13,9 @@ const $ = id => document.getElementById(id);
 export let alive = false;
 let hp = 0, hurtAt = 0, respawnAt = 0;
 
-export function respawn() {
-  placePlayer(pickSpawn());
+// fresh: the match has just begun.
+export function respawn(fresh) {
+  placePlayer(fresh && room.mode === 'ffa' && room.left > (RULES.match - 5) * 1000 ? startSpawn() : pickSpawn());
   hp = RULES.hp;
   alive = true;
   refill();
@@ -45,6 +46,25 @@ export function updateLife(now) {
   if (alive) showHp(healed(hp, hurtAt, now));
   else if (now >= respawnAt) respawn();
   else setText('respawnIn', Math.ceil((respawnAt - now) / 1000), respawnText);
+}
+
+// FFA match start: everyone spawns at the same moment, and nobody knows yet where the others will be. So each player
+// takes a different spawn, spread round the map. The spawns are put in an order where each one is the farthest from
+// all before it, starting from one the server's random number picks; my place among the players (by id) picks mine.
+// Every device works out the same order, so nobody shares a spawn.
+function startSpawn() {
+  const order = [SPAWNS[room.seed % SPAWNS.length]];
+  while (order.length < SPAWNS.length) {
+    let best = null, far = -1;
+    for (const s of SPAWNS) {
+      if (order.includes(s)) continue;
+      const d = Math.min(...order.map(o => o.distanceTo(s)));
+      if (d > far) { far = d; best = s; }
+    }
+    order.push(best);
+  }
+  const ids = room.players.map(p => p.id).sort((a, b) => a - b);
+  return order[ids.indexOf(room.myId) % order.length];
 }
 
 // TDM: my base's spawns; FFA: all of them. Picks one no enemy can see if there is one, and of those the

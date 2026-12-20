@@ -63,7 +63,7 @@ on.room = () => {
   const as = room.phase;
   if (as === joinedAs) return;
   if (room.phase === 'play') {
-    respawn();
+    respawn(true);
     showPlayPrompt();
     chatInMatch();
   } else document.exitPointerLock();

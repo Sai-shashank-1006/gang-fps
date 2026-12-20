@@ -7,7 +7,7 @@ const SILENT_MS = 65000; // clients say something every 3 s (a hidden tab every 
 const IDLE_MS = 60000; // a minute of a match without moving, turning or firing gets you kicked
 const LAG_MS = 250; // the network bunches shots up, so one may arrive this much sooner than its gun could fire it
 const CHAT_MS = 400, CHAT_MAX = 100; // at most one chat line in this time, and its most letters
-const MATCH_MS = 5 * 60 * 1000;
+const MATCH_MS = RULES.match * 1000;
 const GOAL = { ffa: 20, tdm: 30 }; // kills to win: one player's in FFA, a team's in TDM
 const TEAMS = ['Blue', 'Red'];
 
@@ -44,6 +44,7 @@ export class Room extends DurableObject {
   teams = [0, 0]; // team kills, TDM
   ends = 0; // when the match clock runs out
   win = ''; // the result, shown after a match
+  seed = 0; // a new random number each match: where everyone starts in FFA (life.js)
   gone = new Map(); // token → { k, d } of players who left this match, given back if they rejoin
 
   fetch(req) {
@@ -222,6 +223,7 @@ export class Room extends DurableObject {
     this.teams = [0, 0];
     this.phase = 'play';
     this.ends = now + MATCH_MS;
+    this.seed = Math.floor(Math.random() * 1e9);
     this.sendRoom();
   }
 
@@ -251,7 +253,7 @@ export class Room extends DurableObject {
     const players = this.players.map(({ id, name, team, pc, hat, mic, k, d }) => ({ id, name, team, pc, hat, mic, k, d }));
     this.broadcast({
       t: 'room', host: this.players[0].id, mode: this.mode, phase: this.phase, players,
-      left: Math.max(0, this.ends - Date.now()), teams: this.teams, goal: GOAL[this.mode], win: this.win,
+      left: Math.max(0, this.ends - Date.now()), teams: this.teams, goal: GOAL[this.mode], win: this.win, seed: this.seed,
     });
   }
 
