@@ -4,7 +4,7 @@ import { RULES, GUNS, HATS, healed, baseAt, outside, canTalk } from '../src/rule
 const MAX_PLAYERS = 12;
 const TICK_MS = 250; // how often the room looks for players who have gone, and at the match clock
 const SILENT_MS = 65000; // clients say something every 3 s (a hidden tab every minute); silence means the connection died without closing
-const IDLE_MS = 60000; // a minute of a match without moving, turning or firing gets you kicked
+const IDLE_MS = 180000; // 3 minutes of a match without moving, turning or firing get you kicked (a minute caught players on the pause screen)
 const LAG_MS = 250; // the network bunches shots up, so one may arrive this much sooner than its gun could fire it
 const CHAT_MS = 400, CHAT_MAX = 100; // at most one chat line in this time, and its most letters
 const MATCH_MS = RULES.match * 1000;
@@ -45,7 +45,7 @@ export class Room extends DurableObject {
   ends = 0; // when the match clock runs out
   win = ''; // the result, shown after a match
   seed = 0; // a new random number each match: where everyone starts in FFA (life.js)
-  gone = new Map(); // token → { k, d } of players who left this match, given back if they rejoin
+  gone = new Map(); // token → { k, d, name } of players who left this match, given back if they rejoin
 
   fetch(req) {
     const q = new URL(req.url).searchParams;
@@ -69,12 +69,15 @@ export class Room extends DurableObject {
     // The same tab again, e.g. reloaded after its connection dropped: the old socket may still look open.
     const twin = this.players.find(p => p.token === token);
     if (twin) this.drop(twin, 4011, 'You joined again elsewhere');
-    const pc = q.get('pc') === '1';
+    const pc = q.get('pc') === '1', name = (q.get('name') || 'Player').slice(0, 12);
+    // Their score, if they left this match: by the tab's own token, or else by name (a closed tab or app forgets its token).
+    const back = this.gone.has(token) ? token : [...this.gone.keys()].find(t => this.gone.get(t).name === name && !this.players.some(p => p.name === name));
+    const score = back ? this.gone.get(back) : {};
+    this.gone.delete(back);
     const pl = {
-      id: this.nextId++, token, name: (q.get('name') || 'Player').slice(0, 12), pc, team: pickTeam(pc, this.players), hat: hatOf(q.get('hat')),
-      k: 0, d: 0, ...this.gone.get(token), p: null, gun: 'ar', mic: false, said: 0, ws, seen: now, active: now,
+      id: this.nextId++, token, name, pc, team: pickTeam(pc, this.players), hat: hatOf(q.get('hat')),
+      k: score.k ?? 0, d: score.d ?? 0, p: null, gun: 'ar', mic: false, said: 0, ws, seen: now, active: now,
     };
-    this.gone.delete(token);
     this.spawn(pl, now);
     this.players.push(pl);
     ws.send(JSON.stringify({ t: 'welcome', id: pl.id }));
@@ -89,7 +92,7 @@ export class Room extends DurableObject {
     const i = this.players.indexOf(pl);
     if (i < 0) return;
     this.players.splice(i, 1);
-    this.gone.set(pl.token, { k: pl.k, d: pl.d });
+    this.gone.set(pl.token, { k: pl.k, d: pl.d, name: pl.name });
     if (this.players.length) this.sendRoom();
   }
 

@@ -16,8 +16,8 @@ export const GUNS = {
   ar:      { dmg: 20, rps: 8,  mag: 30, reload: 2,   range: 40, kick: 0.6 },                       // 0.50 s
   smg:     { dmg: 17, rps: 12, mag: 30, reload: 1.6, range: 15, kick: 0.5 },                       // 0.42 s
   lmg:     { dmg: 18, rps: 9,  mag: 75, reload: 4,   range: 40, moveSpeed: 0.85, kick: 0.6 },      // 0.56 s
-  sniper:  { dmg: 50, head: 2.5, rps: 3, mag: 12, reload: 2.5, range: Infinity, scope: true, kick: 2.5 }, // 0.33 s: 2 body shots, or 1 headshot
-  shotgun: { dmg: 13, rps: 1,  mag: 6,  reload: 3,   range: 8, pellets: 8, spread: 5, aimSpread: 4, kick: 5 }, // 1 shot up close
+  sniper:  { dmg: 50, head: 2.5, rps: 3, mag: 5, reload: 2.5, range: Infinity, scope: true, kick: 2.5 }, // 0.33 s: 2 body shots, or 1 headshot; 5 rounds, so no spamming
+  shotgun: { dmg: 15, rps: 1.6, mag: 8, reload: 2.5, range: 12, pellets: 8, spread: 3.5, aimSpread: 2.5, kick: 3.5 }, // 1 shot up close (8 x 15), 2 quick ones at mid range
   pistol:  { dmg: 25, rps: 4,  mag: 12, reload: 1.2, range: 20, kick: 1.5 },                       // 0.75 s
 };
 
