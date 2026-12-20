@@ -23,8 +23,8 @@ const FADE = 0.15; // s to blend from one animation to the next
 const SPEED_MS = 200; // ms of positions their speed is measured over
 const TUCK_AFTER = 500, DUST_MS = 230; // ms: sprinters tuck the gun away this long after a shot; time between dust puffs
 const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
-// TDM: my team is blue and the other red, whichever side I'm on. Bandana, bones (the tint multiplies their colours) and name.
-const SIDE = { friend: { bandana: 0x2f6fff, bones: 0x7aa8ff, name: '#8fb8ff' }, enemy: { bandana: 0xff4040, bones: 0xff7a7a, name: '#ff7070' } };
+// TDM: the Blue team (0) is blue and the Red team (1) red, for everyone. Bandana, bones (the tint multiplies their colours) and name.
+const SIDE = [{ bandana: 0x2f6fff, bones: 0x7aa8ff, name: '#8fb8ff' }, { bandana: 0xff4040, bones: 0xff7a7a, name: '#ff7070' }];
 const ATLAS = MODEL.scene.getObjectByProperty('isMesh', true).material.map.image; // 48 x 8: six 8 px colour swatches
 const BANDANA = 16; // x of the bandana's swatch
 const SCALE = 1.8 / 1.62; // the model is 1.62 m tall
@@ -199,7 +199,7 @@ export function syncRemotes(room) {
     if (p.id === room.myId) continue;
     const r = remotes.find(r => r.id === p.id) || addRemote(p.id);
     r.enemy = room.mode === 'ffa' || p.team !== room.team;
-    const side = room.mode === 'tdm' ? SIDE[r.enemy ? 'enemy' : 'friend'] : null;
+    const side = room.mode === 'tdm' ? SIDE[p.team] : null;
     paint(r, side ? side.bandana : COLORS[p.id % COLORS.length]);
     r.mat.color.set(side ? side.bones : 0xffffff);
     if (r.name !== p.name || r.nameColor !== (side?.name ?? '#fff')) setLabel(r, p.name, side?.name ?? '#fff');
