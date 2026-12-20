@@ -10,6 +10,7 @@ import { settings } from './settings.js';
 import { impact, muzzleFlash, muzzleSpot, world } from './effects.js';
 import { GUN_MODELS } from './gunmodels.js';
 import { RULES, GUNS, baseAt } from './rules.js';
+import { shotSound } from './sounds.js';
 
 export const PRIMARIES = Object.keys(GUNS).filter(k => k !== 'pistol');
 
@@ -103,12 +104,14 @@ function shoot(g, now) {
   input.pitch = Math.min(1.5, pitch + g.kick * DEG); // recoil: the view climbs, and drifts a little sideways
   input.yaw = yaw + (Math.random() - 0.5) * g.kick * DEG;
   send({ t: 'f', g: loadout[slot], h: hits });
+  shotSound(loadout[slot]);
   if (hits.length) flash('crosshair', [{ background: '#f33', transform: 'scale(2.5)', offset: 0 }], 150);
 }
 
 // Someone else fired: a flash at the gun in their hand, a tracer from their eye along their aim, sparks on the wall.
 export function remoteShot(r, now) {
   muzzleFlash(world, r.gun.localToWorld(muzzle.copy(GUN_MODELS[r.gun.userData.key].muzzle)), 0.3);
+  shotSound(r.gun.userData.key, r.eye);
   aim(r.eye, r.latest[3], r.latest[4], 0);
   tracer(ray.origin, ray.at(wallDist(), end), now);
   if (wall) impact(end, wall.triangle.getNormal(toEnemy));

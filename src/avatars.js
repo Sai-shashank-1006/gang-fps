@@ -8,6 +8,7 @@ import { gunMesh } from './gunmodels.js';
 import { poof, footDust, world } from './effects.js';
 import { face, reach, turnBy } from './reach.js';
 import { wearHat } from './hats.js';
+import { poofSound, stepSound, landSound } from './sounds.js';
 import { newPath, addPose, stopThere, poseNow } from './replay.js';
 
 // Other players: the SkullBonk skeleton (model.js), its legs animated from how they move and the rest of it from the
@@ -107,7 +108,7 @@ function addRemote(id) {
   group.visible = false; // until the first position arrives
   scene.add(group);
   const r = { id, group, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], firedAt: 0, dustAt: 0, color: -1, label: null, labelUp: 0.6, hat: 'none', name: '', enemy: true, alive: false,
-    diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, heardAt: 0, eye: new Vector3(), latest: null, path: null };
+    diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, heardAt: 0, walked: 0, wasAir: false, eye: new Vector3(), latest: null, path: null };
   remotes.push(r);
   return r;
 }
@@ -168,6 +169,7 @@ function poofAt(r) {
   at3.x -= Math.sin(r.group.rotation.y) * 0.15;
   at3.z -= Math.cos(r.group.rotation.y) * 0.15;
   poof(at3, r.gun.userData.key === 'pistol' ? 1.6 : 2.6, world);
+  poofSound(!r.poofs.length, at3); // the reload's second poof, or a gun drawn: the gun comes back
 }
 
 // The animation for how they move: speeds in m/s (walking tops out at 6.25, sprinting at 8.75, with the LMG at 7.4).
@@ -298,6 +300,11 @@ export function updateRemotes(now) {
     r.group.rotation.y = yaw;
     r.label.position.y = len + r.labelUp;
     r.eye.copy(r.group.position).y += len;
+    // footsteps and landings, heard through walls too
+    const air = /Jump|Fall/.test(r.legs), run = r.legs === 'Sprint';
+    if (r.alive && /^(Walk|Run|Sprint)$/.test(r.legs) && (r.walked += r.speed * dt) >= (run ? 2.4 : 1.8)) { r.walked = 0; stepSound(run, r.group.position); }
+    if (r.alive && r.wasAir && !air) landSound(false, r.group.position);
+    r.wasAir = air;
     r.model.visible = r.group.position.distanceTo(eye) < DRAW_FAR || sees(eye, r.eye);
     r.label.visible = r.alive && r.model.visible && len > 0.75; // crouched or sliding, the name would show over low cover
     if (!r.model.visible) continue;

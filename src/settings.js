@@ -13,7 +13,7 @@ const saved = JSON.parse(localStorage.getItem('settings') || '{}');
 // look / ads / gyroSens: multipliers. The toggles start as each device had them: phones toggle, PC holds.
 export const settings = {
   look: 1, ads: 0.6, gyro: false, gyroSens: 1, assist: true,
-  crouchToggle: touch, sprintToggle: touch, talkToggle: touch, voice: 1, fire2: true, fire2Aim: false, layout: {}, sizes: {},
+  crouchToggle: touch, sprintToggle: touch, talkToggle: touch, voice: 1, sfx: 1, fire2: true, fire2Aim: false, layout: {}, sizes: {},
   ...saved, keys: Object.fromEntries(Object.entries(KEYS).map(([a, key]) => [a, saved.keys?.[a] ?? key])),
 };
 const save = () => localStorage.setItem('settings', JSON.stringify(settings));
@@ -63,6 +63,7 @@ if (touch) {
 flip('Crouch mode', 'crouchToggle', 'Hold', 'Toggle');
 flip('Sprint mode', 'sprintToggle', 'Hold', 'Toggle');
 flip('Mic mode', 'talkToggle', 'Hold', 'Toggle');
+slider('Sound volume', 'sfx', 0, 2);
 slider('Voice volume', 'voice', 0, 2);
 
 // PC keys: pick an action, then press its new key (Esc cancels). A key another action had swaps over to it.

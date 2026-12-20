@@ -5,8 +5,9 @@ import { settings } from './settings.js';
 import { buildWorld, SPAWNS } from './world.js';
 import { updateSky } from './sky.js';
 import { updateScenery } from './scenery.js';
-import { eye, pose, placePlayer, stepPlayer, updatePose } from './player.js';
-import { initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
+import { eye, pose, feet, placePlayer, stepPlayer, updatePose } from './player.js';
+import { mySteps, bonesSound, laughSound } from './sounds.js';
+import { remotes, initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
 import { room, on, nameOf } from './net.js';
 import { syncPeers, delayFrom } from './peers.js';
 import { sendPose } from './pose.js';
@@ -78,6 +79,8 @@ on.pose = (id, a) => seen(id, a, true);
 on.r = m => reloadRemote(m.id, m.g);
 on.hit = m => takeHit(m, performance.now());
 on.kill = m => {
+  bonesSound(m.v === room.myId ? null : remotes.find(r => r.id === m.v)?.group.position);
+  if (m.k === room.myId && m.v !== room.myId) setTimeout(laughSound, 250);
   hideRemote(m.v);
   addFeed(`${m.k ? nameOf(m.k) + ' ' : ''}[${m.g.toUpperCase()}] ${nameOf(m.v)}`, m.k === room.myId || m.v === room.myId);
   if (m.v === room.myId) die(m, performance.now());
@@ -101,6 +104,7 @@ renderer.setAnimationLoop(t => {
     if (alive) {
       stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
       updatePose(dt);
+      mySteps(dt, feet);
       if (isTouch && input.fire && settings.assist) phoneAim(dt);
       fireGun(t, input.fire);
       sendPose(t);

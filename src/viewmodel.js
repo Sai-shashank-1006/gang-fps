@@ -7,6 +7,7 @@ import { shots, heldKey, heldGun, aiming, reloadWindow } from './guns.js';
 import { ADS } from './optics.js';
 import { showSight } from './hud.js';
 import { view, muzzleFlash, shell, poof, twinkle } from './effects.js';
+import { poofSound } from './sounds.js';
 import { reach } from './reach.js';
 import { PALETTE } from './paint.js';
 
@@ -126,10 +127,12 @@ export function updateViewModel(dt, now) {
     reloadFrom = r[0];
     poofedBack = false;
     poof(gunAt.localToWorld(model.geometry.boundingBox.getCenter(middle)), key === 'pistol' ? 0.8 : 1.05);
+    poofSound(false); // POOF: gone
   }
   if (r && !poofedBack && left < POOF_BACK) {
     poofedBack = true;
     poof(gunAt.localToWorld(model.geometry.boundingBox.getCenter(middle)), key === 'pistol' ? 0.8 : 1.05);
+    poofSound(true); // POP: back
   }
   if (r && t > POOF_OUT + 0.3 && left > POOF_BACK && (twinkleIn -= dt) < 0) { // the wait between: a sparkle now and then
     twinkleIn = 0.16;

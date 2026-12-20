@@ -37,6 +37,8 @@ export const collider = new Capsule(new Vector3(), new Vector3(), RADIUS);
 export const eye = new Vector3(); // the camera: the top ball's centre
 export const pose = { len: STAND, roll: 0 }; // sent to others, so they draw and hit me as I stand
 export const EYE = RADIUS + STAND; // standing eye height above the feet
+// For footstep sounds: on the ground, ground speed in m/s, crouched, and the air time of a landing (cleared by sounds.js).
+export const feet = { ground: true, speed: 0, quiet: false, landed: 0 };
 const vel = new Vector3(), move = new Vector3();
 const headroom = new Capsule(new Vector3(), new Vector3(), RADIUS - 0.05); // thinner, so walls beside me don't count
 let airTime = 0, onFloor = false, crouch = 0, slide = 0, wasCrouch = false;
@@ -64,6 +66,9 @@ const sprinting = () => input.sprint && input.y > 0 && crouch < 0.5 && !slide;
 // the enemy base, which an invisible wall across its exits keeps me out of; 0 in FFA.
 export function stepPlayer(dt, speed = 1, enemyEnd = 0) {
   for (let i = 0; i < STEPS; i++) subStep(dt / STEPS, speed);
+  feet.ground = onFloor || airTime < GROUND_GRACE;
+  feet.speed = slide ? 0 : Math.hypot(vel.x, vel.z);
+  feet.quiet = crouch > 0.5;
   const over = enemyEnd * collider.start.x - (BASE_X - RADIUS); // how far my body pokes into the enemy base
   if (enemyEnd && over > 0) {
     collider.translate(move.set(-enemyEnd * over, 0, 0));
@@ -115,6 +120,7 @@ function subStep(dt, speed) {
     if (Math.abs(hit.normal.y) < 0.3) { wallN.set(hit.normal.x, 0, hit.normal.z).normalize(); sinceWall = 0; }
     if (hit.depth >= 1e-10) collider.translate(hit.normal.multiplyScalar(hit.depth));
   }
+  if (onFloor && airTime > 0.15) feet.landed = airTime;
   if (onFloor && airTime > LAND_AFTER && !slide) { vel.x *= LAND_KEEP; vel.z *= LAND_KEEP; } // a firm landing
   airTime = onFloor ? 0 : airTime + dt;
   if (onFloor) wallUsed = false, wallRun = 0;
