@@ -23,7 +23,8 @@ const FADE = 0.15; // s to blend from one animation to the next
 const SPEED_MS = 200; // ms of positions their speed is measured over
 const TUCK_AFTER = 500, DUST_MS = 230; // ms: sprinters tuck the gun away this long after a shot; time between dust puffs
 const COLORS = [0xe6194b, 0x3cb44b, 0xffe119, 0x4363d8, 0xf58231, 0x911eb4, 0x46f0f0, 0xf032e6, 0xbcf60c, 0xfabebe, 0x008080, 0x9a6324];
-const TEAM_COLORS = [0x2f6fff, 0xff4040];
+// TDM: my team is blue and the other red, whichever side I'm on. Bandana, bones (the tint multiplies their colours) and name.
+const SIDE = { friend: { bandana: 0x2f6fff, bones: 0x7aa8ff, name: '#8fb8ff' }, enemy: { bandana: 0xff4040, bones: 0xff7a7a, name: '#ff7070' } };
 const ATLAS = MODEL.scene.getObjectByProperty('isMesh', true).material.map.image; // 48 x 8: six 8 px colour swatches
 const BANDANA = 16; // x of the bandana's swatch
 const SCALE = 1.8 / 1.62; // the model is 1.62 m tall
@@ -107,7 +108,7 @@ function addRemote(id) {
   group.add(model);
   group.visible = false; // until the first position arrives
   scene.add(group);
-  const r = { id, group, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], firedAt: 0, dustAt: 0, color: -1, label: null, labelUp: 0.6, hat: 'none', name: '', enemy: true, alive: false,
+  const r = { id, group, model, head: model.getObjectByName('head'), mat, map, mixer, gun, legs: '', top: '', poofs: [], firedAt: 0, dustAt: 0, color: -1, label: null, labelUp: 0.6, hat: 'none', name: '', nameColor: '', enemy: true, alive: false,
     diedAt: 0, speed: 0, vy: 0, wx: 0, wz: 0, wt: 0, shots: 0, heardAt: 0, walked: 0, wasAir: false, eye: new Vector3(), latest: null, path: null };
   remotes.push(r);
   return r;
@@ -197,9 +198,11 @@ export function syncRemotes(room) {
   for (const p of room.players) {
     if (p.id === room.myId) continue;
     const r = remotes.find(r => r.id === p.id) || addRemote(p.id);
-    paint(r, room.mode === 'tdm' ? TEAM_COLORS[p.team] : COLORS[p.id % COLORS.length]);
     r.enemy = room.mode === 'ffa' || p.team !== room.team;
-    if (r.name !== p.name) setLabel(r, p.name);
+    const side = room.mode === 'tdm' ? SIDE[r.enemy ? 'enemy' : 'friend'] : null;
+    paint(r, side ? side.bandana : COLORS[p.id % COLORS.length]);
+    r.mat.color.set(side ? side.bones : 0xffffff);
+    if (r.name !== p.name || r.nameColor !== (side?.name ?? '#fff')) setLabel(r, p.name, side?.name ?? '#fff');
     if (r.hat !== p.hat) { // their name floats clear of it
       r.labelUp = Math.max(0.6, wearHat(r.model, p.hat) * SCALE + 0.38);
       r.hat = p.hat;
@@ -264,7 +267,7 @@ function disposeLabel(r) {
   r.label.material.dispose();
 }
 
-function setLabel(r, name) {
+function setLabel(r, name, color) {
   disposeLabel(r);
   const canvas = document.createElement('canvas');
   canvas.width = 256;
@@ -274,13 +277,14 @@ function setLabel(r, name) {
   g.textAlign = 'center';
   g.lineWidth = 8;
   g.strokeStyle = '#000';
-  g.fillStyle = '#fff';
+  g.fillStyle = color;
   g.strokeText(name, 128, 46, 248);
   g.fillText(name, 128, 46, 248);
   r.label = new Sprite(new SpriteMaterial({ map: new CanvasTexture(canvas) }));
   r.label.scale.set(1.6, 0.4, 1);
   r.group.add(r.label);
   r.name = name;
+  r.nameColor = color;
 }
 
 // Every frame: place and animate each avatar, and set its eye (the top of its hitbox, for shots and aim assist).
