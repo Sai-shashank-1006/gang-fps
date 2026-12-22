@@ -19,7 +19,9 @@ function mixer() {
   const d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
-// Browsers keep sound off until a tap or a key.
+// Made while the page loads: making it takes some PCs and phones about 0.4 s, which on the first tap swallowed a double
+// tap. Browsers keep it silent until a tap or a key.
+setTimeout(mixer, 500);
 for (const type of ['pointerup', 'keydown']) addEventListener(type, () => { mixer(); if (ctx.state !== 'running') ctx.resume(); }, true);
 
 // Where a sound goes: at = where it happens (null: on me), vol = how loud close by. Null if it would not be heard.

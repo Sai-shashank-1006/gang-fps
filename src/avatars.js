@@ -175,13 +175,14 @@ function poofAt(r) {
   poofSound(!r.poofs.length, at3); // the reload's second poof, or a gun drawn: the gun comes back
 }
 
-// The animation for how they move: speeds in m/s (walking tops out at 6.25, sprinting at 8.75, with the LMG at 7.4).
+// The animation for how they move: speeds in m/s (walking tops out at 6.25, sprinting at 8.75, with the LMG at 7.4);
+// they say when they sprint (latest[11]).
 function moving(r) {
   if (r.vy > 4) return 'Jump';
   if (r.vy < -4) return 'Fall';
   const still = r.speed < 0.5;
   if (r.latest[6] < 0.75) return still ? 'Crouch_Idle' : 'Crouch_Walk';
-  return still ? r.gun.userData.key + '_hold_legs' : r.speed < 4 ? 'Walk' : r.speed < 6.9 ? 'Run' : 'Sprint';
+  return still ? r.gun.userData.key + '_hold_legs' : r.speed < 4 ? 'Walk' : r.speed < 6.9 && !r.latest[11] ? 'Run' : 'Sprint';
 }
 
 function removeAt(i) {

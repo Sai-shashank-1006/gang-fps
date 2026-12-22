@@ -75,7 +75,7 @@ export function tell(m) {
 
 // What comes in: a position with the gun in their hand (a list, see pose.js), or a ping to answer, or my answer back.
 function hear(id, p, m) {
-  if (Array.isArray(m)) { if (m.length === 11 && m.every((v, i) => i === 8 || Number.isFinite(v))) on.pose(id, m); }
+  if (Array.isArray(m)) { if (m.length === 12 && m.every((v, i) => i === 8 || Number.isFinite(v))) on.pose(id, m); }
   else if (m.ping) p.data.send(JSON.stringify({ back: m.ping }));
   else p.ping = performance.now() - m.back;
 }

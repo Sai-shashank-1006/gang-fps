@@ -9,6 +9,9 @@ const SILENT_MS = 65000; // clients say something every 3 s (a hidden tab every 
 const IDLE_MS = 180000; // 3 minutes of a match without moving, turning or firing get you kicked (a minute caught players on the pause screen)
 const LAG_MS = 250; // the network bunches shots up, so one may arrive this much sooner than its gun could fire it
 const CHAT_MS = 400, CHAT_MAX = 100; // at most one chat line in this time, and its most letters
+// m/s: no faster than walking (6.25 m/s) unless they say they are fast (sprinting, sliding, on a wall: player.js), or were
+// in the last FAST_MS (a jump carries the speed). Some room for uneven frames.
+const WALK_MAX = 8.1, FAST_MAX = 18, FAST_MS = 1500;
 const MATCH_MS = RULES.match * 1000;
 const GOAL = { ffa: 20, tdm: 30 }; // kills to win: one player's in FFA, a team's in TDM
 const TEAMS = ['Blue', 'Red'];
@@ -154,11 +157,14 @@ export class Room extends DurableObject {
     for (const p of this.players) if (canTalk(this, pl, p)) sendTo(p, line);
   }
 
-  // A new position [x, y, z, yaw, pitch, shots, len, time, vx, vz], passed on with the next tick. The dead stay hidden until
-  // their respawn time is up; leaving the map counts as a death.
+  // A new position [x, y, z, yaw, pitch, shots, len, time, vx, vz, fast], passed on with the next tick. The dead stay hidden
+  // until their respawn time is up; leaving the map counts as a death; one too fast for how they move is dropped.
   move(pl, p, now) {
-    if (Array.isArray(p) && p.length === 8) p.push(0, 0); // an older page sends no speed
-    if (!Array.isArray(p) || p.length !== 10 || !p.every(Number.isFinite)) return;
+    while (Array.isArray(p) && p.length >= 8 && p.length < 11) p.push(0); // an older page sends no speed or fast
+    if (!Array.isArray(p) || p.length !== 11 || !p.every(Number.isFinite)) return;
+    if (p[10]) pl.fastAt = now;
+    const was = pl.p, dt = was ? (p[7] - was[7]) / 1000 : 0;
+    if (dt > 0 && dt < 1 && Math.hypot(p[0] - was[0], p[2] - was[2]) / dt > (now - (pl.fastAt || 0) < FAST_MS ? FAST_MAX : WALK_MAX)) return;
     if (pl.dead) {
       if (now - pl.dead < RULES.respawn * 1000) return;
       this.spawn(pl, now);
@@ -226,6 +232,7 @@ export class Room extends DurableObject {
   start(now) {
     for (const p of this.players) {
       p.k = p.d = 0;
+      p.p = null; // they start somewhere new: no speed from where they were
       p.active = now;
       this.spawn(p, now);
     }

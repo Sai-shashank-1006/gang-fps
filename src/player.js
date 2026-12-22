@@ -60,7 +60,9 @@ export function placePlayer(pos) {
   updatePose(0);
 }
 
-const sprinting = () => input.sprint && input.y > 0 && crouch < 0.5 && !slide;
+export const sprinting = () => input.sprint && input.y > 0 && crouch < 0.5 && !slide;
+// Moving as fast as a sprint may: sprinting, sliding or on a wall (sent to the others and the server, pose.js).
+export const fast = () => sprinting() || slide > 0 || wallRun > 0;
 
 // One frame of movement in STEPS sub-steps. Frames are at most 0.05 s (main.js) and speed is capped, so a sub-step
 // moves at most 15 × 0.01 = 0.15 m, well under the 0.35 m radius: sprinting or sliding can't skip through a wall.

@@ -1,11 +1,11 @@
 import './style.css';
 import { WebGLRenderer, Scene, PerspectiveCamera } from 'three';
-import { input, isTouch, showPlayPrompt } from './input.js';
+import { input, isTouch, showPlayPrompt, phoneSprint } from './input.js';
 import { settings } from './settings.js';
 import { buildWorld, SPAWNS } from './world.js';
 import { updateSky } from './sky.js';
 import { updateScenery } from './scenery.js';
-import { eye, pose, feet, placePlayer, stepPlayer, updatePose } from './player.js';
+import { eye, pose, feet, placePlayer, stepPlayer, updatePose, sprinting } from './player.js';
 import { mySteps, bonesSound, laughSound } from './sounds.js';
 import { remotes, initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
 import { room, on, nameOf } from './net.js';
@@ -15,7 +15,7 @@ import { startMenu, renderMenu } from './lobby.js';
 import { updateVoice } from './voice.js';
 import { chatInMatch } from './chat.js';
 import { openWardrobe, drawStage } from './wardrobe.js';
-import { heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot } from './guns.js';
+import { heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot, reloadWindow } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
 import { viewScene, viewCam, updateViewModel, lowerSights, muzzleInWorld } from './viewmodel.js';
@@ -113,6 +113,7 @@ renderer.setAnimationLoop(t => {
     if (alive) {
       stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
       updatePose(dt);
+      phoneSprint(!!reloadWindow());
       mySteps(dt, feet);
       if (isTouch && input.fire && settings.assist) phoneAim(dt);
       fireGun(t, input.fire);
@@ -121,7 +122,7 @@ renderer.setAnimationLoop(t => {
     updateLife(t);
     setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);
   }
-  const fov = alive && aiming() ? zoomed(ADS[heldKey()].zoom) : FOV;
+  const fov = alive && aiming() ? zoomed(ADS[heldKey()].zoom) : FOV + (isTouch && alive && sprinting() ? 6 : 0); // phones: a little wider while sprinting
   if (camera.fov !== fov) { // zoom in or out over about 0.1 s
     camera.fov = Math.abs(fov - camera.fov) < 0.5 ? fov : camera.fov + (fov - camera.fov) * Math.min(1, 15 * dt);
     camera.updateProjectionMatrix();

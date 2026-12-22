@@ -9,7 +9,8 @@ export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, s
 
 const MOUSE_SENS = 0.0022, TOUCH_SENS = 0.005; // radians per pixel at speed 1
 const DEG = Math.PI / 180;
-const JOY_SPRINT = 0.95, JOY_DEAD = 0.12; // shares of the joystick's radius: the edge, and the dead centre
+const JOY_DEAD = 0.12; // share of the joystick's radius: its dead centre
+const SPRINT_SHOW = 0.7, SPRINT_CONE = 30, SPRINT_KEEP = 40; // phone SPRINT shows past this share, this many degrees off forward; ends past SPRINT_KEEP
 const $ = id => document.getElementById(id);
 
 // Turns the view; aiming down sights scales it by the ADS speed.
@@ -57,20 +58,27 @@ $('resume').onclick = () => {
 $('leave').onclick = $('back').onclick = () => location.replace(location.pathname); // the start screen; closing the page leaves the room
 document.addEventListener('pointerlockchange', () => { showPlayPrompt(); if (!document.pointerLockElement) releaseAll(); });
 
-// Crouch and sprint are held while their key or button is down, or in toggle mode (settings) flipped by
+// Crouch and (on a PC) sprint are held while their key or button is down, or in toggle mode (settings) flipped by
 // each press. The phone buttons light up while on. Respawning turns them all off.
 const crouchBtn = $('crouch'), sprintBtn = $('sprint'), aimBtn = $('aim');
-let sprintLock = false, joyId = null;
+let sprintLock = false, joyId = null, offered = false; // offered: the phone joystick is pushed far forward
 function setToggles(crouch, sprint = sprintLock) {
   input.crouch = crouch;
-  input.sprint = sprintLock = sprint;
+  sprintLock = sprint;
+  if (!isTouch) input.sprint = sprint;
   crouchBtn.classList.toggle('on', crouch);
-  sprintBtn.classList.toggle('on', sprint);
-  autoRun();
 }
-// Phones: SPRINT on with the joystick left alone runs straight ahead.
-function autoRun() {
-  if (isTouch && joyId === null) { input.x = 0; input.y = sprintLock ? 1 : 0; }
+// Phones: SPRINT shows just above the joystick while it is pushed far forward, and stays lit while I sprint.
+function setSprint(on) {
+  if (on && !input.sprint) setToggles(false); // starting a sprint stands me up
+  input.sprint = on;
+  sprintBtn.classList.toggle('on', on);
+  sprintBtn.hidden = !on && !offered;
+}
+// Phones, every frame after moving: aiming, firing, reloading or crouching ends a sprint (a crouch while sprinting has
+// started its slide by now).
+export function phoneSprint(reloading) {
+  if (isTouch && input.sprint && (input.aim || input.fire || reloading || input.crouch)) setSprint(false);
 }
 // Microphone on or off (voice.js does it). Like crouch and sprint, held or in toggle mode, but dying leaves it alone.
 const micBtn = $('mic');
@@ -81,6 +89,7 @@ export function setTalk(on) {
 }
 export function resetToggles() {
   setToggles(false, false);
+  if (isTouch) setSprint(false);
   aimBtn.classList.toggle('on', input.aim = false);
 }
 
@@ -153,8 +162,8 @@ addEventListener('devicemotion', e => {
   look(-yaw, -tilt, settings.gyroSens * DEG * dt);
 });
 
-// Phone: a thumb on the joystick or anywhere in the left 40% brings the joystick under it (pushed to the edge it
-// sprints, as does SPRINT when on), the rest is drag-to-look.
+// Phone: a thumb on the joystick or anywhere in the left 40% brings the joystick under it (pushed far forward, it shows
+// SPRINT above it: a tap, or sliding the thumb onto it, sprints), the rest is drag-to-look.
 // Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed; FIRE also looks
 // (data-look), so one thumb can shoot and aim; the left FIRE only if chosen in Settings. AIM toggles aiming down
 // sights; ❚❚ pauses; 🎤 and 💬 talk (voice.js, chat.js).
@@ -176,7 +185,7 @@ if (isTouch) {
   pad.addEventListener('pointerdown', e => {
     const t = e.target, flag = t.dataset.hold;
     if (t === crouchBtn) return press(e, settings.crouchToggle, input.crouch, on => setToggles(on));
-    if (t === sprintBtn) return press(e, settings.sprintToggle, sprintLock, on => setToggles(input.crouch, on));
+    if (t === sprintBtn) return setSprint(!input.sprint);
     if (t === micBtn) return press(e, settings.talkToggle, input.talk, setTalk);
     if (t === aimBtn) return aimBtn.classList.toggle('on', input.aim = !input.aim);
     if (t.id === 'say') return; // chat.js
@@ -192,6 +201,9 @@ if (isTouch) {
       joy.style.left = ox + 'px';
       joy.style.top = oy + 'px';
       joy.classList.add('live');
+      const r = joy.getBoundingClientRect(); // SPRINT goes just above it
+      sprintBtn.style.setProperty('--jx', r.left + r.width / 2 + 'px');
+      sprintBtn.style.setProperty('--jy', r.top + 'px');
       return;
     }
     looks[e.pointerId] = { x: e.clientX, y: e.clientY };
@@ -200,8 +212,10 @@ if (isTouch) {
   pad.addEventListener('pointermove', e => {
     if (e.pointerId === joyId) {
       let dx = e.clientX - ox, dy = e.clientY - oy;
-      const len = Math.hypot(dx, dy);
-      input.sprint = sprintLock || len >= radius * JOY_SPRINT;
+      const len = Math.hypot(dx, dy), off = Math.abs(Math.atan2(dx, -dy)) * 180 / Math.PI; // degrees from straight forward
+      offered = len >= radius * SPRINT_SHOW && off <= SPRINT_CONE;
+      const b = sprintBtn.getBoundingClientRect(), onBtn = !sprintBtn.hidden && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom;
+      setSprint(input.sprint ? off <= SPRINT_KEEP && len >= radius * JOY_DEAD : onBtn); // the thumb slid onto it
       if (len > radius) { dx *= radius / len; dy *= radius / len; }
       const live = len >= radius * JOY_DEAD; // a resting thumb doesn't push
       input.x = live ? dx / radius : 0;
@@ -217,10 +231,11 @@ if (isTouch) {
   const end = e => {
     if (e.pointerId === joyId) { // back to its place
       joyId = null;
-      input.sprint = sprintLock;
+      offered = false;
+      setSprint(false);
+      input.x = input.y = 0;
       joy.classList.remove('live');
       joy.style.left = joy.style.top = knob.style.transform = '';
-      autoRun();
     }
     delete looks[e.pointerId];
     const off = held[e.pointerId];
