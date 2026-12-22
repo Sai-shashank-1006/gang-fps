@@ -42,6 +42,7 @@ canvas { display: block; }
 #hurt { inset: 0; opacity: 0; box-shadow: inset 0 0 25vmin #f00c; }
 #top, #gun { left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 8px; background: #0007; pointer-events: auto; white-space: nowrap; }
 #top { top: calc(8px + var(--st)); font-size: 16px; }
+#baseWarn { left: 50%; top: 30%; transform: translateX(-50%); font: 34px Bangers, Impact, sans-serif; letter-spacing: 1px; color: #ff3b57; text-shadow: 3px 3px 0 #0b0910; }
 #gun { bottom: calc(40px + var(--sb)); }
 #hp {
   left: 50%; bottom: calc(12px + var(--sb)); width: 180px; margin-left: -90px; border-radius: 6px;

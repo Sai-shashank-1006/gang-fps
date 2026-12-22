@@ -171,7 +171,7 @@ export class Room extends DurableObject {
 
   // Alive with full health, full magazines and the spawn shield.
   spawn(pl, now) {
-    Object.assign(pl, { hp: RULES.hp, hurt: 0, dead: 0, shield: now + RULES.spawnShield * 1000, next: 0, mags: {} });
+    Object.assign(pl, { hp: RULES.hp, hurt: 0, dead: 0, shield: now + RULES.spawnShield * 1000, next: 0, mags: {}, born: now });
   }
 
   // One shot of gun g. h says what each pellet hit, as [player id, 1 for a headshot or 0] pairs in one flat list.
@@ -256,6 +256,9 @@ export class Room extends DurableObject {
     }
     for (const pl of this.players.filter(p => now - p.seen > SILENT_MS)) this.drop(pl, 4008, 'Timed out');
     if (this.phase === 'play') for (const pl of this.players.filter(p => now - p.active > IDLE_MS)) this.drop(pl, 4010, 'Kicked for being idle');
+    if (this.phase === 'play' && this.mode === 'tdm') { // still in your own base long after spawning: it kills you
+      for (const pl of this.players.filter(p => !p.dead && p.p && baseAt(p.p[0]) === p.team && now - p.born > RULES.baseTime * 1000)) this.kill(pl, null, 'base');
+    }
     if (this.phase === 'play' && now >= this.ends && this.players.length) this.end();
     const moved = this.players.filter(p => p.moved && p.p); // one message, to everyone: each page skips its own
     for (const p of moved) p.moved = false;

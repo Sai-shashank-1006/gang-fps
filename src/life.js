@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { placePlayer, EYE } from './player.js';
+import { placePlayer, EYE, collider } from './player.js';
 import { SPAWNS, sees } from './world.js';
 import { remotes } from './avatars.js';
 import { room, nameOf } from './net.js';
@@ -11,12 +11,13 @@ import { showHp, setText, flash } from './hud.js';
 // My health as the server reports it (the server deals all damage and decides deaths), and respawning.
 const $ = id => document.getElementById(id);
 export let alive = false;
-let hp = 0, hurtAt = 0, respawnAt = 0;
+let hp = 0, hurtAt = 0, respawnAt = 0, bornAt = 0;
 
 // fresh: the match has just begun.
 export function respawn(fresh) {
   placePlayer(fresh && room.mode === 'ffa' && room.left > (RULES.match - 5) * 1000 ? startSpawn() : pickSpawn());
   hp = RULES.hp;
+  bornAt = performance.now();
   alive = true;
   refill();
   forgetPose(); // others hid me, and the server waits for my new position: send it straight away
@@ -36,13 +37,17 @@ export function die(m, now) {
   hp = 0;
   showHp(0);
   respawnAt = now + RULES.respawn * 1000;
-  $('killer').textContent = m.k ? `Killed by ${nameOf(m.k)} · ${m.g.toUpperCase()}` : 'You left the map';
+  $('killer').textContent = m.k ? `Killed by ${nameOf(m.k)} · ${m.g.toUpperCase()}` : m.g === 'base' ? 'You stayed in your base too long' : 'You left the map';
   $('dead').hidden = false;
 }
 
 // Every frame of a match: health as it heals, or the countdown to respawning.
 const respawnText = s => `Respawn in ${s}`;
+const leaveText = s => `Leave your base! ${s}`;
 export function updateLife(now) {
+  const left = RULES.baseTime - (now - bornAt) / 1000, home = alive && room.mode === 'tdm' && baseAt(collider.start.x) === room.team;
+  $('baseWarn').hidden = !home || left > 5; // the last 5 s the server gives me in my base (room.js)
+  if (!$('baseWarn').hidden) setText('baseWarn', Math.max(0, Math.ceil(left)), leaveText);
   if (alive) showHp(healed(hp, hurtAt, now));
   else if (now >= respawnAt) respawn();
   else setText('respawnIn', Math.ceil((respawnAt - now) / 1000), respawnText);

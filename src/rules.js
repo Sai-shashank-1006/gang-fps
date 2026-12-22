@@ -5,6 +5,7 @@ export const RULES = {
   hp: 100, regenAfter: 5, regenPerSec: 25, // heal after 5 s without damage
   headshot: 1.5, pastRange: 0.6,           // damage multipliers; a gun's own `head` goes before headshot
   spawnShield: 2,                          // seconds, ends when you fire
+  baseTime: 10,                            // seconds you may stay in your own TDM base after spawning; then it kills you
   aimAssistRange: 30,                      // metres, phones only
   respawn: 3,                              // seconds dead
   match: 300,                              // seconds a match lasts

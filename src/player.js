@@ -43,6 +43,7 @@ const vel = new Vector3(), move = new Vector3();
 const headroom = new Capsule(new Vector3(), new Vector3(), RADIUS - 0.05); // thinner, so walls beside me don't count
 let airTime = 0, onFloor = false, crouch = 0, slide = 0, wasCrouch = false;
 let wallRun = 0, wallUsed = false, sinceWall = 1, jumpWas = false; // wallRun: s left on the wall
+let leftHome = false; // TDM: all of me out of my own base since I spawned, so it is shut to me as well
 const wallN = new Vector3(); // the wall's normal, flat, pointing away from it
 
 // Puts the player's feet at pos, standing, facing the arena centre.
@@ -52,6 +53,7 @@ export function placePlayer(pos) {
   vel.set(0, 0, 0);
   airTime = wallRun = 0;
   crouch = slide = 0;
+  leftHome = false;
   resetToggles();
   input.yaw = Math.atan2(pos.x, pos.z);
   input.pitch = 0;
@@ -72,10 +74,13 @@ export function stepPlayer(dt, speed = 1, enemyEnd = 0) {
   feet.quiet = crouch > 0.5;
   feet.vx = dt ? (collider.start.x - x0) / dt : 0;
   feet.vz = dt ? (collider.start.z - z0) / dt : 0;
-  const over = enemyEnd * collider.start.x - (BASE_X - RADIUS); // how far my body pokes into the enemy base
-  if (enemyEnd && over > 0) {
-    collider.translate(move.set(-enemyEnd * over, 0, 0));
-    if (enemyEnd * vel.x > 0) vel.x = 0;
+  if (enemyEnd && -enemyEnd * collider.start.x < BASE_X - RADIUS) leftHome = true;
+  for (const end of leftHome ? [enemyEnd, -enemyEnd] : [enemyEnd]) {
+    const over = end * collider.start.x - (BASE_X - RADIUS); // how far my body pokes into the base at that end
+    if (end && over > 0) {
+      collider.translate(move.set(-end * over, 0, 0));
+      if (end * vel.x > 0) vel.x = 0;
+    }
   }
 }
 
