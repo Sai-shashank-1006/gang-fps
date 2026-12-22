@@ -43,6 +43,9 @@
     <div id="gun"></div>
     <div id="hp"></div>
     <div id="baseWarn" hidden></div>
+    <div id="rush" hidden><span id="rushIcon"></span><div><div id="rushBars"><b><i id="rushBlue"></i></b><b><i id="rushRed"></i></b></div><span id="rushState"></span></div></div>
+    <div id="carrying" hidden>You have the Golden Skull</div>
+    <div id="rushNote" hidden></div>
   </div>
   <div id="dead" class="overlay" hidden>
     <img class="d-dead" src="/doodles/dead.webp" alt=""><img class="d-ghost" src="/doodles/ghost.webp" alt="">
@@ -84,7 +87,8 @@
         <button id="copy">Copy invite link</button>
         <p>Your gun (and the pistol)</p>
         <div id="loadout" class="row"></div>
-        <div id="modes" class="row"><button data-mode="ffa">FFA</button><button data-mode="tdm">TDM</button></div>
+        <div id="modes" class="row"><button data-mode="ffa">FFA</button><button data-mode="tdm">TDM</button><button data-mode="skull">Skull Rush</button></div>
+        <p id="modeInfo"></p>
         <button id="go" hidden>Start</button>
         <p id="wait">Waiting for the host to start…</p>
       </div>

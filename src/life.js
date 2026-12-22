@@ -4,7 +4,7 @@ import { SPAWNS, sees } from './world.js';
 import { remotes } from './avatars.js';
 import { room, nameOf } from './net.js';
 import { forgetPose } from './pose.js';
-import { RULES, healed, baseAt } from './rules.js';
+import { RULES, healed, baseAt, teamMode, respawnTime } from './rules.js';
 import { PRIMARIES, loadout, refill, switchGun } from './guns.js';
 import { showHp, setText, flash } from './hud.js';
 
@@ -36,7 +36,7 @@ export function die(m, now) {
   alive = false;
   hp = 0;
   showHp(0);
-  respawnAt = now + RULES.respawn * 1000;
+  respawnAt = now + respawnTime(room.mode) * 1000;
   $('killer').textContent = m.k ? `Killed by ${nameOf(m.k)} · ${m.g.toUpperCase()}` : m.g === 'base' ? 'You stayed in your base too long' : 'You left the map';
   $('dead').hidden = false;
 }
@@ -45,7 +45,7 @@ export function die(m, now) {
 const respawnText = s => `Respawn in ${s}`;
 const leaveText = s => `Leave your base! ${s}`;
 export function updateLife(now) {
-  const left = RULES.baseTime - (now - bornAt) / 1000, home = alive && room.mode === 'tdm' && baseAt(collider.start.x) === room.team;
+  const left = RULES.baseTime - (now - bornAt) / 1000, home = alive && teamMode(room.mode) && baseAt(collider.start.x) === room.team;
   $('baseWarn').hidden = !home || left > 5; // the last 5 s the server gives me in my base (room.js)
   if (!$('baseWarn').hidden) setText('baseWarn', Math.max(0, Math.ceil(left)), leaveText);
   if (alive) showHp(healed(hp, hurtAt, now));
@@ -78,7 +78,7 @@ const head = new Vector3();
 function pickSpawn() {
   let best = SPAWNS[0], bestScore = -1;
   for (const s of SPAWNS) {
-    if (room.mode === 'tdm' && baseAt(s.x) !== room.team) continue;
+    if (teamMode(room.mode) && baseAt(s.x) !== room.team) continue;
     let near = 1000, seen = false;
     head.set(s.x, s.y + EYE, s.z);
     for (const r of remotes) {

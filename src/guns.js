@@ -9,7 +9,7 @@ import { flash } from './hud.js';
 import { settings } from './settings.js';
 import { impact, muzzleFlash, muzzleSpot, world } from './effects.js';
 import { GUN_MODELS } from './gunmodels.js';
-import { RULES, GUNS, baseAt } from './rules.js';
+import { RULES, GUNS, baseAt, teamMode } from './rules.js';
 import { shotSound } from './sounds.js';
 
 export const PRIMARIES = Object.keys(GUNS).filter(k => k !== 'pistol');
@@ -162,7 +162,7 @@ function target(maxDist) {
 
 // Enemies in sight that a shot can hurt: in TDM nobody in a base deals or takes damage (the server's rule too).
 const hittable = r => r.enemy && r.alive &&
-  (room.mode !== 'tdm' || (baseAt(collider.start.x) < 0 && baseAt(r.group.position.x) < 0));
+  (!teamMode(room.mode) || (baseAt(collider.start.x) < 0 && baseAt(r.group.position.x) < 0));
 
 function wallDist() {
   wall = octree.rayIntersect(ray);

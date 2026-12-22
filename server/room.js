@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
-import { RULES, GUNS, HATS, healed, baseAt, outside, canTalk } from '../src/rules.js';
+import { RULES, GUNS, HATS, SKULL_RUSH, healed, baseAt, outside, canTalk, teamMode, respawnTime, matchTime } from '../src/rules.js';
+import { SkullRush } from './skull.js';
 
 const MAX_PLAYERS = 12;
 // Each tick the room sends everyone one message with all the positions that came in since the last: 20 a second here, 30
@@ -12,8 +13,8 @@ const CHAT_MS = 400, CHAT_MAX = 100; // at most one chat line in this time, and 
 // m/s: no faster than walking (6.25 m/s) unless they say they are fast (sprinting, sliding, on a wall: player.js), or were
 // in the last FAST_MS (a jump carries the speed). Some room for uneven frames.
 const WALK_MAX = 8.1, FAST_MAX = 18, FAST_MS = 1500;
-const MATCH_MS = RULES.match * 1000;
-const GOAL = { ffa: 20, tdm: 30 }; // kills to win: one player's in FFA, a team's in TDM
+const GOAL = { ffa: 20, tdm: 30, skull: SKULL_RUSH.goal }; // to win: one player's kills in FFA, a team's in TDM, a team's points in Skull Rush
+const MODES = Object.keys(GOAL);
 const TEAMS = ['Blue', 'Red'];
 
 // Routes wss://…/room/CODE to that room's Durable Object.
@@ -36,7 +37,7 @@ function pickTeam(pc, list) {
   return d > 0 ? 1 : d < 0 ? 0 : Math.round(Math.random());
 }
 
-// One room: passes positions on, and owns the host, mode, phase, teams, health, scores and match clock.
+// One room: passes positions on, and owns the host, mode (ffa, tdm, skull), phase, teams, health, scores and match clock.
 // players[0] is the host. Phases: lobby → play → over → play (host restarts) …
 // Each device moves its own player and says what its shots hit; the server checks every shot against the gun
 // table, deals the damage and decides who dies.
@@ -46,7 +47,8 @@ export class Room extends DurableObject {
   phase = 'lobby';
   nextId = 1;
   timer = 0;
-  teams = [0, 0]; // team kills, TDM
+  teams = [0, 0]; // team kills in TDM, team points in Skull Rush
+  rush = new SkullRush(this); // the Golden Skull, Skull Rush only (skull.js)
   ends = 0; // when the match clock runs out
   win = ''; // the result, shown after a match
   seed = 0; // a new random number each match: where everyone starts in FFA (life.js)
@@ -94,6 +96,11 @@ export class Room extends DurableObject {
     ws.addEventListener('close', () => this.remove(pl));
     this.sendRoom();
     sendTo(pl, JSON.stringify({ t: 's', p: Object.fromEntries(this.players.filter(p => p.p).map(p => [p.id, p.p])) })); // where everyone is
+    if (this.skullMatch()) this.rush.send(now, '', pl); // and where the Golden Skull is
+  }
+
+  skullMatch() {
+    return this.mode === 'skull' && this.phase === 'play';
   }
 
   // A player left or was dropped: keep their score in case they rejoin.
@@ -101,6 +108,7 @@ export class Room extends DurableObject {
     const i = this.players.indexOf(pl);
     if (i < 0) return;
     this.players.splice(i, 1);
+    if (this.skullMatch()) this.rush.lost(pl, Date.now()); // the carrier left: it drops
     this.gone.set(pl.token, { k: pl.k, d: pl.d, name: pl.name });
     if (this.players.length) this.sendRoom();
   }
@@ -140,7 +148,7 @@ export class Room extends DurableObject {
       this.sendRoom();
     } else if (pl === this.players[0] && this.phase !== 'play') {
       // outside a match, only the host changes the room
-      if (m.t === 'mode' && (m.mode === 'ffa' || m.mode === 'tdm')) {
+      if (m.t === 'mode' && MODES.includes(m.mode)) {
         this.mode = m.mode;
         this.sendRoom();
       } else if (m.t === 'start') this.start(now);
@@ -166,7 +174,7 @@ export class Room extends DurableObject {
     const was = pl.p, dt = was ? (p[7] - was[7]) / 1000 : 0;
     if (dt > 0 && dt < 1 && Math.hypot(p[0] - was[0], p[2] - was[2]) / dt > (now - (pl.fastAt || 0) < FAST_MS ? FAST_MAX : WALK_MAX)) return;
     if (pl.dead) {
-      if (now - pl.dead < RULES.respawn * 1000) return;
+      if (now - pl.dead < respawnTime(this.mode) * 1000) return;
       this.spawn(pl, now);
     }
     p.splice(8, 0, pl.gun); // so others draw the gun in their hand
@@ -222,10 +230,12 @@ export class Room extends DurableObject {
   kill(v, killer, g) {
     v.dead = Date.now();
     v.d++;
+    if (this.skullMatch()) this.rush.lost(v, v.dead, g === 'out'); // a carrier drops it where they fell
     v.p = null; // nowhere until they respawn
-    if (killer) { killer.k++; this.teams[killer.team]++; }
+    if (killer) killer.k++;
+    if (killer && this.mode === 'tdm') this.teams[killer.team]++;
     this.broadcast({ t: 'kill', k: killer ? killer.id : 0, v: v.id, g });
-    if (killer && (this.mode === 'tdm' ? this.teams[killer.team] : killer.k) >= GOAL[this.mode]) this.end();
+    if (killer && this.mode !== 'skull' && (this.mode === 'tdm' ? this.teams[killer.team] : killer.k) >= GOAL[this.mode]) this.end();
     else this.sendRoom();
   }
 
@@ -239,14 +249,22 @@ export class Room extends DurableObject {
     this.gone.clear();
     this.teams = [0, 0];
     this.phase = 'play';
-    this.ends = now + MATCH_MS;
+    this.ends = now + matchTime(this.mode) * 1000;
     this.seed = Math.floor(Math.random() * 1e9);
     this.sendRoom();
+    if (this.mode === 'skull') this.rush.start(now);
   }
 
-  // Goal reached or time up: the player (FFA) or team (TDM) with the most kills wins; level is a draw.
+  // Skull Rush: a point for team t, from carrying the skull (skull.js). The goal, or any point in sudden death, wins.
+  point(t) {
+    this.teams[t]++;
+    if (this.teams[t] >= GOAL.skull || this.rush.sudden) this.end();
+  }
+
+  // Goal reached or time up: the player (FFA) or team (TDM, Skull Rush) with the most kills or points wins; level is a draw.
   end() {
-    const tdm = this.mode === 'tdm';
+    const tdm = teamMode(this.mode);
+    this.rush.clear();
     const [first, second] = tdm ? this.teams : this.players.map(p => p.k).sort((a, b) => b - a);
     const leader = tdm ? `${TEAMS[first > second ? 0 : 1]} team` : this.players.find(p => p.k === first).name;
     this.win = first === second ? 'Draw' : `${leader} wins`;
@@ -263,10 +281,14 @@ export class Room extends DurableObject {
     }
     for (const pl of this.players.filter(p => now - p.seen > SILENT_MS)) this.drop(pl, 4008, 'Timed out');
     if (this.phase === 'play') for (const pl of this.players.filter(p => now - p.active > IDLE_MS)) this.drop(pl, 4010, 'Kicked for being idle');
-    if (this.phase === 'play' && this.mode === 'tdm') { // still in your own base long after spawning: it kills you
+    if (this.phase === 'play' && teamMode(this.mode)) { // still in your own base long after spawning: it kills you
       for (const pl of this.players.filter(p => !p.dead && p.p && baseAt(p.p[0]) === p.team && now - p.born > RULES.baseTime * 1000)) this.kill(pl, null, 'base');
     }
-    if (this.phase === 'play' && now >= this.ends && this.players.length) this.end();
+    if (this.skullMatch()) this.rush.tick(now);
+    if (this.phase === 'play' && now >= this.ends && this.players.length) {
+      if (this.skullMatch() && this.teams[0] === this.teams[1]) this.rush.suddenDeath(now); // level: the next point wins
+      else this.end();
+    }
     const moved = this.players.filter(p => p.moved && p.p); // one message, to everyone: each page skips its own
     for (const p of moved) p.moved = false;
     if (moved.length) this.broadcast({ t: 's', p: Object.fromEntries(moved.map(p => [p.id, p.p])) });

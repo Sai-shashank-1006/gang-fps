@@ -11,6 +11,25 @@ export const RULES = {
   match: 300,                              // seconds a match lasts
 };
 
+// Skull Rush (server/skull.js decides, skullrush.js shows): one Golden Skull, on the temple in the middle of the map
+// (layout.js: OBJECTIVE). Whoever walks onto it carries it, and their team scores while they hold it. Only their
+// own team is told who has it. Blue against Red, with the TDM bases and their rules.
+export const SKULL_RUSH = {
+  goal: 90,         // points to win
+  perSec: 1,        // points a second the carrying team gets
+  match: 600,       // seconds; if it ends level, sudden death: the next point wins
+  respawn: 5,       // seconds dead
+  resetAfter: 10,   // seconds a dropped skull lies there before it goes back to the temple
+  countdown: 5,     // seconds after the start before anyone can take it
+  returning: 1,     // seconds it is away on its way back to the temple
+  grabDelay: 0.5,   // seconds after a drop before anyone can take it, while it bounces
+  reach: 1.5,       // metres from its middle, along the ground, that a player takes it
+};
+// Modes where Blue plays Red, with the bases (TDM, Skull Rush); in FFA everyone is on their own.
+export const teamMode = mode => mode !== 'ffa';
+export const respawnTime = mode => (mode === 'skull' ? SKULL_RUSH.respawn : RULES.respawn); // seconds
+export const matchTime = mode => (mode === 'skull' ? SKULL_RUSH.match : RULES.match);       // seconds
+
 // rps = shots/sec, range in metres, spread = most degrees a pellet strays (aimSpread: while aiming). Comment = time to kill, body shots.
 // scope: no aim assist with it. kick = degrees the view climbs per shot (recoil).
 export const GUNS = {
@@ -31,7 +50,7 @@ export const HATS = ['none', 'straw', 'crown', 'pirate', 'cap', 'beanie', 'cowbo
 export const healed = (hp, hurt, now) =>
   Math.min(RULES.hp, hp + Math.max(0, (now - hurt) / 1000 - RULES.regenAfter) * RULES.regenPerSec);
 
-// Who may talk to whom, by voice and in writing: everyone in the room and in FFA, only the team in a TDM match.
+// Who may talk to whom, by voice and in writing: everyone in the room and in FFA, only the team in a team match.
 export const canTalk = (room, a, b) => room.phase !== 'play' || room.mode === 'ffa' || a.team === b.team;
 
 // The map in metres: the playing area is |x| < MAP_X, |z| < MAP_Z, and the TDM bases fill its two ends:

@@ -22,6 +22,8 @@ import { viewScene, viewCam, updateViewModel, lowerSights, muzzleInWorld } from 
 import { ADS } from './optics.js';
 import { world as effectsInWorld, updateEffects, muzzleSpot } from './effects.js';
 import { showScores, addFeed, setText, mmss } from './hud.js';
+import { teamMode } from './rules.js';
+import { initRush, onSkull, updateRush, suddenDeath } from './skullrush.js';
 
 const renderer = new WebGLRenderer({ antialias: !isTouch }); // phones: no antialiasing, one of the dearest things for them
 renderer.info.autoReset = false; // counts the whole frame (world, menu skeleton, my gun), reset each frame
@@ -36,6 +38,7 @@ camera.rotation.order = 'YXZ';
 buildWorld(scene);
 if (isTouch) Object.assign(scene.fog, { near: 25, far: 145 }); // so what the far end cuts off is fog already
 initAvatars(scene);
+initRush(scene);
 scene.add(tracerLines, effectsInWorld.mesh);
 
 openWardrobe(renderer);
@@ -61,7 +64,7 @@ on.room = () => {
   syncPeers();
   showScores(room, delayFrom);
   endsAt = performance.now() + room.left;
-  enemyEnd = room.mode === 'tdm' ? (room.team ? -1 : 1) : 0; // team 0's base is at the -x end
+  enemyEnd = teamMode(room.mode) ? (room.team ? -1 : 1) : 0; // team 0's base is at the -x end
   const as = room.phase;
   if (as === joinedAs) return;
   if (room.phase === 'play') {
@@ -79,6 +82,10 @@ function seen(id, a, direct) {
 on.s = m => { for (const id in m.p) if (+id !== room.myId) seen(+id, m.p[id], false); };
 on.pose = (id, a) => seen(id, a, true);
 on.r = m => reloadRemote(m.id, m.g);
+on.skull = m => { // Skull Rush: the Golden Skull and the points (skullrush.js)
+  onSkull(m, performance.now());
+  showScores(room, delayFrom);
+};
 on.hit = m => takeHit(m, performance.now());
 on.kill = m => {
   bonesSound(m.v === room.myId ? null : remotes.find(r => r.id === m.v)?.group.position);
@@ -120,7 +127,8 @@ renderer.setAnimationLoop(t => {
       sendPose(t);
     }
     updateLife(t);
-    setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);
+    if (suddenDeath()) setText('clock', 'SUDDEN DEATH');
+    else setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);
   }
   const fov = alive && aiming() ? zoomed(ADS[heldKey()].zoom) : FOV + (isTouch && alive && sprinting() ? 6 : 0); // phones: a little wider while sprinting
   if (camera.fov !== fov) { // zoom in or out over about 0.1 s
@@ -130,6 +138,7 @@ renderer.setAnimationLoop(t => {
   camera.position.copy(eye);
   camera.rotation.set(input.pitch, input.yaw, pose.roll);
   updateRemotes(t);
+  updateRush(t, dt);
   updateVoice(t);
   updateTracers(t);
   updateSky(t);

@@ -220,3 +220,25 @@ export function mySteps(dt, feet) {
   walked -= stride;
   if (!feet.quiet) stepSound(run);
 }
+
+// Skull Rush (skullrush.js). The Golden Skull taken: a magic pop going up, and a twinkle. Only the carrier's own team
+// hears it, so it can't give the carrier away.
+export function popSound(at = null) {
+  const dest = place(at, 0.6);
+  if (!dest) return;
+  const t = ctx.currentTime;
+  tone(dest, t, 'sine', 320, 1250, 0.09, 0.7);
+  tone(dest, t + 0.06, 'sine', 1250, 1900, 0.1, 0.3);
+  hiss(dest, t, 'bandpass', 1800, 4000, 2, 0.12, 0.2);
+  sparkle(dest, t + 0.06, 6, 0.1);
+}
+
+// The Golden Skull hitting the ground: a hollow cartoon BONK, quieter with each bounce (vol).
+export function bonkSound(at = null, vol = 1) {
+  const dest = place(at, 0.7 * vol);
+  if (!dest) return;
+  const t = ctx.currentTime;
+  tone(dest, t, 'sine', 720, 190, 0.16, 0.9);
+  tone(dest, t, 'triangle', 1500, 1000, 0.04, 0.35);
+  hiss(dest, t, 'bandpass', 1300, 900, 5, 0.05, 0.3);
+}

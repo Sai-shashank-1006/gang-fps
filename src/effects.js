@@ -160,6 +160,21 @@ export function twinkle(at) {
   view.add(Math.random() < 0.6 ? CELL.sparkle : CELL.star, p, { way: [0, rand(0.04, 0.1), 0], size: rand(0.016, 0.028), grow: 0.004, life: rand(0.4, 0.6), spin: rand(-4, 4), color: Math.random() < 0.5 ? 0xd7a5ff : 0xfff6d8, fade: 0.5 });
 }
 
+// Skull Rush (skullrush.js): gold stars and sparkles bursting out of the Golden Skull at `at` as it is taken.
+export function goldBurst(at) {
+  for (let i = 0; i < 14; i++) {
+    const a = rand(0, 6.3);
+    world.add(i % 3 ? CELL.star : CELL.sparkle, at, { way: [Math.cos(a) * rand(1, 2.2), rand(1.2, 2.8), Math.sin(a) * rand(1, 2.2)], size: rand(0.1, 0.17), life: rand(0.5, 0.8), fall: 4, drag: 2, spin: rand(-9, 9), color: i % 2 ? 0xffd23a : 0xfff6d8, fade: 0.4 });
+  }
+  world.add(CELL.glow, at, { size: 0.4, grow: 1.4, life: 0.25, color: 0xffd23a, alpha: 0.8, fade: 0.8 });
+}
+
+// One gold sparkle drifting up near the Golden Skull at `at`.
+export function glint(at) {
+  const p = out.set(rand(-0.35, 0.35), rand(-0.15, 0.35), rand(-0.35, 0.35)).add(at);
+  world.add(Math.random() < 0.6 ? CELL.sparkle : CELL.star, p, { way: [0, rand(0.2, 0.5), 0], size: rand(0.06, 0.11), grow: 0.02, life: rand(0.5, 0.8), spin: rand(-4, 4), color: Math.random() < 0.5 ? 0xffd23a : 0xfff6d8, fade: 0.5 });
+}
+
 // A random way out from a wall: along its normal, plus some to every side (and up).
 function rand3(n, along, wide, up = 0) {
   return [n.x * along * rand(0.5, 1) + rand(-wide, wide), n.y * along * rand(0.5, 1) + rand(-wide, wide) * 0.6 + up, n.z * along * rand(0.5, 1) + rand(-wide, wide)];

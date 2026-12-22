@@ -1,4 +1,5 @@
-// Screen text and effects. Uses no game modules, so any of them can call it.
+// Screen text and effects. Uses no game modules (only the rules), so any of them can call it.
+import { teamMode } from './rules.js';
 const $ = id => document.getElementById(id);
 export const TEAMS = ['Blue', 'Red'];
 const last = {};
@@ -46,7 +47,7 @@ const colour = ms => ms < 60 ? 'quick' : ms < 140 ? 'fair' : 'slow';
 export function showScores(room, delayFrom) {
   const mine = room.players.find(p => p.id === room.myId)?.k ?? 0;
   const best = Math.max(0, ...room.players.map(p => p.k));
-  $('score').textContent = (room.mode === 'tdm' ? `Blue ${room.teams[0]} – ${room.teams[1]} Red` : `You ${mine} · Top ${best}`) + ` · to ${room.goal}`;
+  $('score').textContent = (teamMode(room.mode) ? `Blue ${room.teams[0]} – ${room.teams[1]} Red` : `You ${mine} · Top ${best}`) + ` · to ${room.goal}`;
   const all = room.players.filter(p => p.id !== room.myId).map(p => delayFrom(p.id)), ms = Math.round(all.length ? all.reduce((a, b) => a + b) / all.length : room.ping);
   $('delay').textContent = ms ? ` · ${ms} ms` : '';
   $('delay').className = colour(ms);
@@ -56,7 +57,7 @@ export function showScores(room, delayFrom) {
 // One side's rows of name, kills, deaths and delay, most kills first. TDM: Blue on the left (side 0), Red on the right, each
 // under its score. FFA: the better half on the left.
 function fillBoard(el, room, side, delayFrom) {
-  const tdm = room.mode === 'tdm', all = [...room.players].sort((a, b) => b.k - a.k), half = Math.ceil(all.length / 2);
+  const tdm = teamMode(room.mode), all = [...room.players].sort((a, b) => b.k - a.k), half = Math.ceil(all.length / 2);
   const players = tdm ? all.filter(p => p.team === side) : side ? all.slice(half) : all.slice(0, half);
   el.textContent = '';
   el.hidden = !tdm && !players.length;

@@ -2,9 +2,19 @@ import { isTouch, goFullscreen } from './input.js';
 import { room, on, join, send, inviteLink } from './net.js';
 import { TEAMS } from './hud.js';
 import { myHat } from './wardrobe.js';
+import { teamMode } from './rules.js';
+import { skullIcon } from './skullrush.js';
 
 const $ = id => document.getElementById(id);
 const teamBtns = document.querySelectorAll('[data-team]');
+// Under the mode buttons: what the chosen mode is about, and whether it is played in teams.
+const MODE_INFO = {
+  ffa: ['Solo', 'Everyone against everyone. First to 20 kills wins.'],
+  tdm: ['Team-Based', 'Blue against Red. First team to 30 kills wins.'],
+  skull: ['Team-Based', 'Grab the Golden Skull and hold it to score. Your team knows the carrier. The enemy must figure it out. First to 90 wins.'],
+};
+document.querySelector('[data-mode="skull"]').prepend(skullIcon(48));
+document.getElementById('rushIcon').append(skullIcon(64));
 
 // Outside a match the menu shows the room screen: code, gun, the host's mode buttons and Start, after a match the
 // result, and down both sides the players (hud.js), in TDM with a button to join that team.
@@ -16,10 +26,12 @@ export function renderMenu() {
   $('win').textContent = room.win;
   $('win').hidden = room.phase !== 'over';
   for (const b of $('modes').children) b.classList.toggle('on', b.dataset.mode === room.mode);
+  const [kind, about] = MODE_INFO[room.mode] ?? ['', ''];
+  $('modeInfo').replaceChildren(Object.assign(document.createElement('b'), { textContent: kind }), ' ' + about);
   $('modes').classList.toggle('locked', !host);
   for (const b of teamBtns) {
     const team = +b.dataset.team, mine = team === room.team;
-    b.hidden = room.mode !== 'tdm';
+    b.hidden = !teamMode(room.mode);
     b.classList.toggle('on', mine);
     b.textContent = mine ? 'Your team' : `Join ${TEAMS[team]}`;
   }

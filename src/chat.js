@@ -1,6 +1,7 @@
 import { isTouch, input, setTalk, releaseAll } from './input.js';
 import { settings, keyName } from './settings.js';
 import { room, on, send, nameOf } from './net.js';
+import { teamMode } from './rules.js';
 
 // Text chat, top left: in the room and in FFA everyone reads it, in a TDM match only my team (the server decides).
 // PC: Enter; phone: the chat button; both: the buttons at the top right of the room screen, which also has the mic.
@@ -21,7 +22,7 @@ function addLine(name, text, cls) {
 export const note = text => addLine('', text, 'note');
 on.c = m => addLine(nameOf(m.id), m.s, m.id === room.myId ? 'me' : '');
 
-const teamOnly = () => room.phase === 'play' && room.mode === 'tdm';
+const teamOnly = () => room.phase === 'play' && teamMode(room.mode);
 function openChat() {
   if (!room.code || document.body.classList.contains('editing')) return;
   releaseAll(); // the keys I hold now come up in the text box
