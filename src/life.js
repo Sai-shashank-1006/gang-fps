@@ -45,7 +45,7 @@ export function die(m, now) {
 const respawnText = s => `Respawn in ${s}`;
 const leaveText = s => `Leave your base! ${s}`;
 export function updateLife(now) {
-  const left = RULES.baseTime - (now - bornAt) / 1000, home = alive && teamMode(room.mode) && baseAt(collider.start.x) === room.team;
+  const left = RULES.baseTime - (now - bornAt) / 1000, home = alive && teamMode(room.mode) && baseAt(collider.start.x, room.map) === room.team;
   $('baseWarn').hidden = !home || left > 5; // the last 5 s the server gives me in my base (room.js)
   if (!$('baseWarn').hidden) setText('baseWarn', Math.max(0, Math.ceil(left)), leaveText);
   if (alive) showHp(healed(hp, hurtAt, now));
@@ -78,7 +78,7 @@ const head = new Vector3();
 function pickSpawn() {
   let best = SPAWNS[0], bestScore = -1;
   for (const s of SPAWNS) {
-    if (teamMode(room.mode) && baseAt(s.x) !== room.team) continue;
+    if (teamMode(room.mode) && baseAt(s.x, room.map) !== room.team) continue;
     let near = 1000, seen = false;
     head.set(s.x, s.y + EYE, s.z);
     for (const r of remotes) {

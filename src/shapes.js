@@ -134,7 +134,7 @@ export class Pile {
 
 const vertexShader = `
 attribute vec3 pattern; attribute vec4 rim;
-uniform vec3 moon; uniform float time;
+uniform vec3 moon, shade, sun; uniform float time;
 varying vec3 vColor, vPattern; varying vec4 vRim; varying float vHigh;
 #include <fog_pars_vertex>
 void main() {
@@ -150,8 +150,8 @@ void main() {
     vColor *= instanceColor;
   #endif
   at = modelMatrix * at; n = normalize(mat3(modelMatrix) * n + vec3(0.0, 1e-4, 0.0));
-  float lit = dot(n, moon) * 0.5 + 0.5; // the moon's light wraps round a little, the sky fills in the rest
-  vColor *= vec3(0.78, 0.72, 0.96) + vec3(0.03, 0.04, 0.05) * n.y + vec3(1.02, 0.95, 0.78) * lit * lit;
+  float lit = dot(n, moon) * 0.5 + 0.5; // the moon's (or sun's) light wraps round a little, the sky (shade) fills in the rest
+  vColor *= shade + vec3(0.03, 0.04, 0.05) * n.y + sun * lit * lit;
   vHigh = at.y;
   vec4 mvPosition = viewMatrix * at;
   gl_Position = projectionMatrix * mvPosition;
@@ -172,7 +172,15 @@ void main() {
   #include <fog_fragment>
 }`;
 
-const uniforms = { ...UniformsUtils.clone(UniformsLib.fog), patterns: { value: null }, ink: { value: new Color(PALETTE.ink) }, moon: { value: LIGHT.clone().normalize() }, time: { value: 0 } };
+// The map's light (world.js sets it for each map): where it comes from, the colour of the sky's fill and of the light.
+export const NIGHT = { moon: LIGHT, shade: new Vector3(0.78, 0.72, 0.96), sun: new Vector3(1.02, 0.95, 0.78) };
+const uniforms = { ...UniformsUtils.clone(UniformsLib.fog), patterns: { value: null }, ink: { value: new Color(PALETTE.ink) }, moon: { value: LIGHT.clone().normalize() },
+  shade: { value: NIGHT.shade.clone() }, sun: { value: NIGHT.sun.clone() }, time: { value: 0 } };
+export function setLight({ moon, shade, sun }) {
+  uniforms.moon.value.copy(moon).normalize();
+  uniforms.shade.value.copy(shade);
+  uniforms.sun.value.copy(sun);
+}
 export const tickShapes = now => { uniforms.time.value = now / 1000; };
 // sway: metres that something a metre long moves in the wind.
 export function comicMaterial(sway = 0) {

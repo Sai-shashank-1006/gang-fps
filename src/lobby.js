@@ -16,7 +16,7 @@ const MODE_INFO = {
 document.querySelector('[data-mode="skull"]').prepend(skullIcon(48));
 document.getElementById('rushIcon').append(skullIcon(64));
 
-// Outside a match the menu shows the room screen: code, gun, the host's mode buttons and Start, after a match the
+// Outside a match the menu shows the room screen: code, gun, the host's mode and map buttons and Start, after a match the
 // result, and down both sides the players (hud.js), in TDM with a button to join that team.
 export function renderMenu() {
   const host = room.host === room.myId, playing = room.phase === 'play';
@@ -29,6 +29,8 @@ export function renderMenu() {
   const [kind, about] = MODE_INFO[room.mode] ?? ['', ''];
   $('modeInfo').replaceChildren(Object.assign(document.createElement('b'), { textContent: kind }), ' ' + about);
   $('modes').classList.toggle('locked', !host);
+  for (const b of $('maps').children) b.classList.toggle('on', b.dataset.map === room.map);
+  $('maps').classList.toggle('locked', !host);
   for (const b of teamBtns) {
     const team = +b.dataset.team, mine = team === room.team;
     b.hidden = !teamMode(room.mode);
@@ -70,7 +72,8 @@ export function startMenu() {
   $('copy').onclick = () => navigator.clipboard
     ? navigator.clipboard.writeText(inviteLink()).then(() => { $('copy').textContent = 'Link copied!'; })
     : prompt('Copy this link:', inviteLink()); // clipboard needs https; plain-http LAN testing falls back here
-  $('modes').onclick = e => { if (e.target.dataset.mode) send({ t: 'mode', mode: e.target.dataset.mode }); };
+  $('modes').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) send({ t: 'mode', mode: b.dataset.mode }); }; // also a tap on the skull icon
+  $('maps').onclick = e => { const b = e.target.closest('[data-map]'); if (b) send({ t: 'map', map: b.dataset.map }); };
   for (const b of teamBtns) b.onclick = () => send({ t: 'team', team: +b.dataset.team });
   $('go').onclick = () => send({ t: 'start' });
   on.lost = reason => {

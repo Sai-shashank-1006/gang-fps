@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { RULES, GUNS, HATS, SKULL_RUSH, healed, baseAt, outside, canTalk, teamMode, respawnTime, matchTime } from '../src/rules.js';
+import { RULES, GUNS, HATS, MAPS, SKULL_RUSH, healed, baseAt, outside, canTalk, teamMode, respawnTime, matchTime } from '../src/rules.js';
 import { SkullRush } from './skull.js';
 
 const MAX_PLAYERS = 12;
@@ -44,6 +44,7 @@ function pickTeam(pc, list) {
 export class Room extends DurableObject {
   players = [];
   mode = 'ffa';
+  map = 'fortress'; // which map (rules.js: MAPS), picked by the host like the mode
   phase = 'lobby';
   nextId = 1;
   timer = 0;
@@ -73,6 +74,7 @@ export class Room extends DurableObject {
     const now = Date.now(), token = q.get('token') || String(Math.random());
     if (q.has('create')) {
       this.mode = 'ffa';
+      this.map = 'fortress';
       this.phase = 'lobby';
       this.gone.clear();
     }
@@ -151,6 +153,9 @@ export class Room extends DurableObject {
       if (m.t === 'mode' && MODES.includes(m.mode)) {
         this.mode = m.mode;
         this.sendRoom();
+      } else if (m.t === 'map' && Object.hasOwn(MAPS, m.map)) {
+        this.map = m.map;
+        this.sendRoom();
       } else if (m.t === 'start') this.start(now);
     }
   }
@@ -180,7 +185,7 @@ export class Room extends DurableObject {
     p.splice(8, 0, pl.gun); // so others draw the gun in their hand
     pl.p = p;
     pl.moved = true;
-    if (outside(p[0], p[1], p[2])) this.kill(pl, null, 'out');
+    if (outside(p[0], p[1], p[2], this.map)) this.kill(pl, null, 'out');
   }
 
   // Alive with full health, full magazines and the spawn shield.
@@ -223,7 +228,7 @@ export class Room extends DurableObject {
   // Damage needs a living, unshielded enemy, both players' positions, and in TDM neither player in a base.
   canHurt(pl, v, now) {
     return v && v !== pl && !v.dead && v.p && pl.p && now >= v.shield &&
-      (this.mode === 'ffa' || (v.team !== pl.team && baseAt(pl.p[0]) < 0 && baseAt(v.p[0]) < 0));
+      (this.mode === 'ffa' || (v.team !== pl.team && baseAt(pl.p[0], this.map) < 0 && baseAt(v.p[0], this.map) < 0));
   }
 
   // Scores a death (killer is null for leaving the map), tells everyone, and ends the match at the goal.
@@ -282,7 +287,7 @@ export class Room extends DurableObject {
     for (const pl of this.players.filter(p => now - p.seen > SILENT_MS)) this.drop(pl, 4008, 'Timed out');
     if (this.phase === 'play') for (const pl of this.players.filter(p => now - p.active > IDLE_MS)) this.drop(pl, 4010, 'Kicked for being idle');
     if (this.phase === 'play' && teamMode(this.mode)) { // still in your own base long after spawning: it kills you
-      for (const pl of this.players.filter(p => !p.dead && p.p && baseAt(p.p[0]) === p.team && now - p.born > RULES.baseTime * 1000)) this.kill(pl, null, 'base');
+      for (const pl of this.players.filter(p => !p.dead && p.p && baseAt(p.p[0], this.map) === p.team && now - p.born > RULES.baseTime * 1000)) this.kill(pl, null, 'base');
     }
     if (this.skullMatch()) this.rush.tick(now);
     if (this.phase === 'play' && now >= this.ends && this.players.length) {
@@ -297,7 +302,7 @@ export class Room extends DurableObject {
   sendRoom() {
     const players = this.players.map(({ id, name, team, pc, hat, mic, k, d }) => ({ id, name, team, pc, hat, mic, k, d }));
     this.broadcast({
-      t: 'room', host: this.players[0].id, mode: this.mode, phase: this.phase, players,
+      t: 'room', host: this.players[0].id, mode: this.mode, map: this.map, phase: this.phase, players,
       left: Math.max(0, this.ends - Date.now()), teams: this.teams, goal: GOAL[this.mode], win: this.win, seed: this.seed,
     });
   }

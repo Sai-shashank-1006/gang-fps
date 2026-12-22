@@ -48,7 +48,10 @@ canvas { display: block; }
   left: 50%; bottom: calc(12px + var(--sb)); width: 180px; margin-left: -90px; border-radius: 6px;
   text-align: center; font-size: 14px; background: linear-gradient(90deg, #3a3 var(--hp, 100%), #0008 0);
 }
-#feed { top: calc(8px + var(--st)); right: calc(12px + var(--sr)); text-align: right; font-size: 15px; }
+#minimap { top: calc(8px + var(--st)); right: calc(12px + var(--sr)); width: 190px; border-radius: 6px; opacity: 0.92; }
+.touch #minimap { width: calc(128 * var(--u)); top: calc(6px + var(--st)); right: calc(8px + var(--sr)); }
+#feed { top: calc(150px + var(--st)); right: calc(12px + var(--sr)); text-align: right; font-size: 15px; }
+.touch #feed { top: calc(104 * var(--u) + var(--st)); }
 #feed .me { color: #e0a458; }
 /* Names, kills and deaths, one .board a side: in the match (Tab, or a tap on the top bar) and on the room screen */
 #board {
@@ -186,7 +189,7 @@ input { user-select: text; -webkit-user-select: text; }
 .squad [data-team="1"] { background: #e8243c; }
 #copy { background: #f3ead8; color: #16121c; text-shadow: none; }
 .panel #go { background: #ffc21a; color: #16121c; text-shadow: none; font-size: calc(34 * var(--m)); }
-#modes button.on, #pick button.on, #loadout button.on, .squad button.on { background: #ffc21a; color: #16121c; text-shadow: none; outline: 3px solid #fff; }
+#modes button.on, #maps button.on, #pick button.on, #loadout button.on, .squad button.on { background: #ffc21a; color: #16121c; text-shadow: none; outline: 3px solid #fff; }
 /* The room screen: the players down both sides of the card, their sides' skeletons above and below them */
 #room { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; height: 100%; }
 #room .panel { flex: none; width: clamp(300px, 44vw, 420px); }
@@ -293,6 +296,7 @@ input { user-select: text; -webkit-user-select: text; }
    teams' bars and its state under the top bar, "You have the Golden Skull" for its carrier, and short news in the middle. */
 #modes [data-mode="skull"] { flex: 1.8; display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; padding-left: 6px; padding-right: 6px; }
 #modes canvas { height: 1.15em; width: auto; flex: none; }
+#maps button { white-space: nowrap; font-size: calc(19 * var(--m)); padding: calc(6 * var(--m)) 4px; } /* a little smaller than the mode buttons, so the room fits short phones */
 #modeInfo { font-size: max(12px, 15 * var(--m)); line-height: 1.25; color: #e9dfcb; }
 #modeInfo b { font: max(13px, 16 * var(--m)) Bangers, Impact, sans-serif; letter-spacing: 1px; color: #ffc21a; padding: 0 6px; border: 2px solid #0b0910; border-radius: 5px; background: #4b2f86; }
 #rush {

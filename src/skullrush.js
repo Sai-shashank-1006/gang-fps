@@ -92,6 +92,14 @@ export function onSkull(m, now) {
   else if (m.e === 'sudden') note('Sudden death! The next point wins', true);
 }
 
+// For the minimap: where the Golden Skull lies ({ x, z }), or { carrier } when my team carries it (the server names
+// the carrier to their team only); null while the enemy has it or outside Skull Rush.
+export function skullOnMap() {
+  if (room.mode !== 'skull' || !rush.state) return null;
+  if (thing.visible) return { x: thing.position.x, z: thing.position.z, carrier: 0 };
+  return rush.state === 'CARRIED' && rush.id ? { carrier: rush.id } : null;
+}
+
 // Time ran out level: the top bar says so instead of the clock.
 export const suddenDeath = () => room.mode === 'skull' && rush.sudden;
 

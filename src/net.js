@@ -13,7 +13,7 @@ const TOKEN = (sessionStorage.token ||= Math.random().toString(36).slice(2));
 // mode: ffa | tdm | skull; phase: lobby | play | over; left: ms of the match left; teams: TDM team kills or Skull Rush
 // points; goal: kills or points to win; win: the result;
 // team: mine; ping: ms to the server and back; seed: the match's random number.
-export const room = { code: '', myId: 0, host: 0, mode: 'ffa', phase: 'lobby', players: [], left: 0, teams: [0, 0], goal: 20, win: '', team: 0, ping: 0, seed: 0 };
+export const room = { code: '', myId: 0, host: 0, mode: 'ffa', map: 'fortress', phase: 'lobby', players: [], left: 0, teams: [0, 0], goal: 20, win: '', team: 0, ping: 0, seed: 0 };
 // Handlers by message type: room, s (positions), r (someone reloads), hit, kill, skull (Skull Rush), c (a chat line), v (setting up a
 // straight line to another player: peers.js), pose (a position that came over one), and lost (with the server's
 // reason) when the connection drops.

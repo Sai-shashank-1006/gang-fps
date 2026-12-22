@@ -1,5 +1,5 @@
 import { SKULL_RUSH as S, baseAt, outside } from '../src/rules.js';
-import { OBJECTIVE, groundBelow } from '../src/layout.js';
+import { layoutOf, groundBelow } from '../src/maps.js';
 
 // Skull Rush on the server, which alone decides where the Golden Skull is, who carries it and what it scores; the
 // room (room.js) calls it during a Skull Rush match. Its states:
@@ -18,14 +18,19 @@ export class SkullRush {
 
   clear() {
     this.state = 'RESETTING';
-    this.at = [...OBJECTIVE]; // where it lies (not CARRIED): the ground under its middle
-    this.from = OBJECTIVE[1]; // DROPPED: the height it fell from, so pages can show it bounce down
+    this.at = this.home(); // where it lies (not CARRIED): the ground under its middle
+    this.from = this.at[1]; // DROPPED: the height it fell from, so pages can show it bounce down
     this.carrier = null;
     this.until = 0;           // ms: when a DROPPED skull goes back, or a RESETTING one is on the temple again
     this.grabAt = 0;          // ms: before this nobody can take it
     this.owed = 0;            // ms carried that have not yet made a point
     this.last = 0;
     this.sudden = false;      // time ran out level: the next point wins
+  }
+
+  // Where it starts and goes back to, on the room's map (layout.js, jungle.js: OBJECTIVE).
+  home() {
+    return [...layoutOf(this.room.map).OBJECTIVE];
   }
 
   // A new match: the skull on the temple, out of reach for the countdown.
@@ -42,7 +47,7 @@ export class SkullRush {
     this.last = now;
     if (this.state === 'CARRIED') {
       const c = this.carrier;
-      if (c.p && baseAt(c.p[0]) >= 0) return this.reset(now); // no base hides it (a page that broke the base rules)
+      if (c.p && baseAt(c.p[0], this.room.map) >= 0) return this.reset(now); // no base hides it (a page that broke the base rules)
       this.owed += dt;
       while (this.owed >= 1000 / S.perSec && this.room.phase === 'play') {
         this.owed -= 1000 / S.perSec;
@@ -75,9 +80,9 @@ export class SkullRush {
     if (this.carrier !== pl) return;
     this.carrier = null;
     const p = pl.p;
-    if (!p || out || outside(p[0], p[1], p[2]) || baseAt(p[0]) >= 0) return this.reset(now);
+    if (!p || out || outside(p[0], p[1], p[2], this.room.map) || baseAt(p[0], this.room.map) >= 0) return this.reset(now);
     this.from = p[1] - RADIUS;
-    this.at = [p[0], groundBelow(p[0], this.from, p[2]), p[2]];
+    this.at = [p[0], groundBelow(this.room.map, p[0], this.from, p[2]), p[2]];
     this.grabAt = now + S.grabDelay * 1000;
     this.until = now + S.resetAfter * 1000;
     this.set(now, 'DROPPED', 'drop');
@@ -86,7 +91,7 @@ export class SkullRush {
   // Back to the temple: away for `returning` seconds, then AT_BASE.
   reset(now) {
     this.carrier = null;
-    this.at = [...OBJECTIVE];
+    this.at = this.home();
     this.until = now + S.returning * 1000;
     this.set(now, 'RESETTING', 'reset');
   }

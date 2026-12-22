@@ -53,12 +53,22 @@ export const healed = (hp, hurt, now) =>
 // Who may talk to whom, by voice and in writing: everyone in the room and in FFA, only the team in a team match.
 export const canTalk = (room, a, b) => room.phase !== 'play' || room.mode === 'ffa' || a.team === b.team;
 
-// The map in metres: the playing area is |x| < MAP_X, |z| < MAP_Z, and the TDM bases fill its two ends:
-// team 0's beyond x = -BASE_X, team 1's beyond x = BASE_X.
-export const MAP_X = 45, MAP_Z = 32.5, BASE_X = 38.25;
+// The maps (layout.js and jungle.js lay them out): the playing area is |x| < x and |z| < z, below `floor` you have left
+// it, and the two bases fill its ends beyond x = ±base, the Blue team's at the end `blue` (-1: west, 1: east).
+export const MAPS = {
+  fortress: { name: 'Haunted Fortress', x: 45, z: 32.5, base: 38.25, blue: -1, floor: -1 },
+  jungle: { name: 'Jungle Ruins', x: 64, z: 44, base: 48, blue: 1, floor: -2.5 },
+};
+export const mapOf = map => MAPS[map] ?? MAPS.fortress;
+export const MAP_X = 45, MAP_Z = 32.5, BASE_X = 38.25; // the Haunted Fortress's (layout.js, ground.js)
 
-// Whose base x is in (0 or 1), or -1. In TDM nobody in a base deals or takes damage, and enemies can't get in.
-export const baseAt = x => (x < -BASE_X ? 0 : x > BASE_X ? 1 : -1);
+// Whose base x is in (0 or 1), or -1. In team modes nobody in a base deals or takes damage, and enemies can't get in.
+export const baseAt = (x, map) => {
+  const m = mapOf(map), end = x < -m.base ? -1 : x > m.base ? 1 : 0;
+  return end ? (end === m.blue ? 0 : 1) : -1;
+};
+// The end of the map (-1 or 1) with team t's base.
+export const homeEnd = (t, map) => (t ? -1 : 1) * mapOf(map).blue;
 
 // Fell through the floor or got past a boundary wall: the server counts it as a death.
-export const outside = (x, y, z) => y < -1 || Math.abs(x) > MAP_X || Math.abs(z) > MAP_Z;
+export const outside = (x, y, z, map) => { const m = mapOf(map); return y < m.floor || Math.abs(x) > m.x || Math.abs(z) > m.z; };

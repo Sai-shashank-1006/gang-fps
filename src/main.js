@@ -2,9 +2,7 @@ import './style.css';
 import { WebGLRenderer, Scene, PerspectiveCamera } from 'three';
 import { input, isTouch, showPlayPrompt, phoneSprint } from './input.js';
 import { settings } from './settings.js';
-import { buildWorld, SPAWNS } from './world.js';
-import { updateSky } from './sky.js';
-import { updateScenery } from './scenery.js';
+import { initWorld, loadMap, updateWorld, SPAWNS } from './world.js';
 import { eye, pose, feet, placePlayer, stepPlayer, updatePose, sprinting } from './player.js';
 import { mySteps, bonesSound, laughSound } from './sounds.js';
 import { remotes, initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
@@ -22,8 +20,9 @@ import { viewScene, viewCam, updateViewModel, lowerSights, muzzleInWorld } from 
 import { ADS } from './optics.js';
 import { world as effectsInWorld, updateEffects, muzzleSpot } from './effects.js';
 import { showScores, addFeed, setText, mmss } from './hud.js';
-import { teamMode } from './rules.js';
+import { teamMode, homeEnd, mapOf } from './rules.js';
 import { initRush, onSkull, updateRush, suddenDeath } from './skullrush.js';
+import { updateMinimap } from './minimap.js';
 
 const renderer = new WebGLRenderer({ antialias: !isTouch }); // phones: no antialiasing, one of the dearest things for them
 renderer.info.autoReset = false; // counts the whole frame (world, menu skeleton, my gun), reset each frame
@@ -35,8 +34,7 @@ const FOV = 75; // degrees
 const zoomed = zoom => 2 * Math.atan(Math.tan(FOV * Math.PI / 360) / zoom) * 180 / Math.PI; // the FOV that magnifies `zoom` times
 const camera = new PerspectiveCamera(FOV, 1, 0.1, isTouch ? 150 : 200); // phones draw 150 m out at most
 camera.rotation.order = 'YXZ';
-buildWorld(scene);
-if (isTouch) Object.assign(scene.fog, { near: 25, far: 145 }); // so what the far end cuts off is fog already
+initWorld(scene, isTouch); // the Haunted Fortress until a room says otherwise
 initAvatars(scene);
 initRush(scene);
 scene.add(tracerLines, effectsInWorld.mesh);
@@ -59,12 +57,13 @@ startMenu();
 // to the other team to even them out.
 let joinedAs = '', enemyEnd = 0, endsAt = 0;
 on.room = () => {
+  if (loadMap(room.map) && room.phase !== 'play') placePlayer(SPAWNS[0]); // the host picked the other map: it shows behind the menu
   syncRemotes(room);
   renderMenu();
   syncPeers();
   showScores(room, delayFrom);
   endsAt = performance.now() + room.left;
-  enemyEnd = teamMode(room.mode) ? (room.team ? -1 : 1) : 0; // team 0's base is at the -x end
+  enemyEnd = teamMode(room.mode) ? -homeEnd(room.team, room.map) : 0; // the end of the map with the enemy's base
   const as = room.phase;
   if (as === joinedAs) return;
   if (room.phase === 'play') {
@@ -118,7 +117,7 @@ renderer.setAnimationLoop(t => {
   renderer.info.reset();
   if (room.phase === 'play') {
     if (alive) {
-      stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
+      stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd, mapOf(room.map).base);
       updatePose(dt);
       phoneSprint(!!reloadWindow());
       mySteps(dt, feet);
@@ -139,10 +138,10 @@ renderer.setAnimationLoop(t => {
   camera.rotation.set(input.pitch, input.yaw, pose.roll);
   updateRemotes(t);
   updateRush(t, dt);
+  updateMinimap(t);
   updateVoice(t);
   updateTracers(t);
-  updateSky(t);
-  updateScenery(t, dt);
+  updateWorld(t, dt);
   updateEffects(dt);
   renderer.clear();
   renderer.render(scene, camera);

@@ -67,8 +67,8 @@ export const fast = () => sprinting() || slide > 0 || wallRun > 0;
 // One frame of movement in STEPS sub-steps. Frames are at most 0.05 s (main.js) and speed is capped, so a sub-step
 // moves at most 15 × 0.01 = 0.15 m, well under the 0.35 m radius: sprinting or sliding can't skip through a wall.
 // speed: the held gun's moveSpeed (the LMG slows you down). enemyEnd: in TDM, the end of the map (-1 or 1) with
-// the enemy base, which an invisible wall across its exits keeps me out of; 0 in FFA.
-export function stepPlayer(dt, speed = 1, enemyEnd = 0) {
+// the enemy base, which an invisible wall across its exits keeps me out of; 0 in FFA. baseX: where the bases start.
+export function stepPlayer(dt, speed = 1, enemyEnd = 0, baseX = BASE_X) {
   const x0 = collider.start.x, z0 = collider.start.z;
   for (let i = 0; i < STEPS; i++) subStep(dt / STEPS, speed);
   feet.ground = onFloor || airTime < GROUND_GRACE;
@@ -76,9 +76,9 @@ export function stepPlayer(dt, speed = 1, enemyEnd = 0) {
   feet.quiet = crouch > 0.5;
   feet.vx = dt ? (collider.start.x - x0) / dt : 0;
   feet.vz = dt ? (collider.start.z - z0) / dt : 0;
-  if (enemyEnd && -enemyEnd * collider.start.x < BASE_X - RADIUS) leftHome = true;
+  if (enemyEnd && -enemyEnd * collider.start.x < baseX - RADIUS) leftHome = true;
   for (const end of leftHome ? [enemyEnd, -enemyEnd] : [enemyEnd]) {
-    const over = end * collider.start.x - (BASE_X - RADIUS); // how far my body pokes into the base at that end
+    const over = end * collider.start.x - (baseX - RADIUS); // how far my body pokes into the base at that end
     if (end && over > 0) {
       collider.translate(move.set(-end * over, 0, 0));
       if (end * vel.x > 0) vel.x = 0;

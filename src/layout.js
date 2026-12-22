@@ -6,6 +6,7 @@ import { MAP_X, MAP_Z, BASE_X } from './rules.js';
 // Jumps reach 1.67 m (2.9 m from low cover), so nobody gets onto TALL; decks are reached by ramps.
 const LOW = 1.2, TALL = 4, SHED = 5, WALL = 6;
 export const DECK = 3;
+export const FLOOR = 0; // the ground
 
 // Three lanes run along x between the bases: north (z > 25, the long one for the sniper, with the bridge), the
 // middle (|z| < 24: a centre room with the raised platform and tower, flanked by a room on each side) and south
@@ -50,7 +51,7 @@ const CENTRE = [
 // Ramps up to DECK height as [x of the top edge, x of the foot, z, width]; mirrored like HALF.
 const RAMPS = [[8, 17, 0, 6], [24, 33, 43, 4]];
 
-// Every box in metres, and every ramp as [x of its top edge, x of its foot, z, width], both halves.
+// Every box in metres, and every ramp as [x of its top edge, x of its foot, z, width] (it climbs along x to DECK), both halves.
 export const BOXES = [...EDGE, ...[...CENTRE, ...mirror(HALF)].map(fit)];
 export const SLOPES = RAMPS.flatMap(([top, foot, z, w]) => [1, -1].map(side => [side * top * SX, side * foot * SX, z * SZ, w * SZ]));
 
@@ -66,20 +67,4 @@ export const OBJECTIVE = [0, DECK, 3.2];
 // Each [x, ...] entry and its mirror image across x = 0.
 function mirror(list) {
   return list.flatMap(([x, ...rest]) => [[x, ...rest], [-x, ...rest]]);
-}
-
-// The height of the ground under (x, z) that something falling from height y lands on: the highest box top or
-// ramp there that is not above y (half a metre of slack for feet that sink a little). The floor is at 0.
-export function groundBelow(x, y, z) {
-  let best = 0;
-  for (const [bx, bz, w, d, h, , bottom = 0] of BOXES) {
-    const top = bottom + h;
-    if (top > best && top <= y + 0.5 && Math.abs(x - bx) <= w / 2 && Math.abs(z - bz) <= d / 2) best = top;
-  }
-  for (const [top, foot, sz, w] of SLOPES) {
-    if (Math.abs(z - sz) > w / 2 || (x - top) * (x - foot) > 0) continue; // not between its two edges
-    const h = DECK * (foot - x) / (foot - top);
-    if (h > best && h <= y + 0.5) best = h;
-  }
-  return best;
 }
