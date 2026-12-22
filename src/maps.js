@@ -1,9 +1,8 @@
 // The maps' layouts by name (rules.js: MAPS has their sizes and bases). Plain numbers, read by the game and the server.
 import * as fortress from './layout.js';
-import * as jungle from './jungle.js';
 import * as canopy from './canopy.js';
 
-export const LAYOUTS = { fortress, jungle, canopy };
+export const LAYOUTS = { fortress, canopy };
 export const layoutOf = map => LAYOUTS[map] ?? fortress;
 
 // The height of the ground under (x, z) on map `map` that something falling from height y lands on: the highest box

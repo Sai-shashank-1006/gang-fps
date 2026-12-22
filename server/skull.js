@@ -28,7 +28,7 @@ export class SkullRush {
     this.sudden = false;      // time ran out level: the next point wins
   }
 
-  // Where it starts and goes back to, on the room's map (layout.js, jungle.js: OBJECTIVE).
+  // Where it starts and goes back to, on the room's map (layout.js, canopy.js: OBJECTIVE).
   home() {
     return [...layoutOf(this.room.map).OBJECTIVE];
   }

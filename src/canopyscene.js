@@ -28,7 +28,8 @@ const P = {
   red: 0xe83245, blue: 0x3979e8, ink: 0x17141d, bone: 0xe8dcc0, flame: 0xffb84a, gold: 0xffc21a, goldDark: 0xc9951c, bronze: 0xa8742e,
   glowCyan: 0x5ef2d6, glowViolet: 0xc193ff,
 };
-const SUN = new Vector3(0.2, 0.85, -0.45).normalize(); // as the jungle's (junglescene.js: DAY, which world.js gives this map too)
+const SUN = new Vector3(0.2, 0.85, -0.45).normalize();
+export const DAY = { moon: SUN, shade: new Vector3(0.6, 0.66, 0.66), sun: new Vector3(0.68, 0.64, 0.52) }; // bright day (shapes.js: setLight; world.js)
 const MX = 130, MZ = 100;
 const DEEP = { glow: 1.4 }; // under the ground: a little light of its own, so the aqueduct stays easy to see in
 const rock = (color, more) => ({ color, layer: LAYER.rock, vary: 0.08, ...more });

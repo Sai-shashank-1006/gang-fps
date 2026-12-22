@@ -14,7 +14,6 @@ import { mapNow } from './world.js';
 // enemy, and never the enemy's carrier.
 const STYLE = {
   fortress: { ground: '#2e2742', low: '#5d5379', mid: '#7f7599', high: '#aca2c6', ramp: '#6f6689' },
-  jungle: { ground: '#3f8a3e', low: '#8b9079', mid: '#a7ab93', high: '#d2d4bf', ramp: '#b8a27a', water: '#3aa9d8', path: '#c9a26a', wood: '#a96b3f' },
   canopy: { ground: '#3f8a3e', low: '#8b9079', mid: '#a7ab93', high: '#d2d4bf', ramp: '#b8a27a', water: '#3aa9d8', wood: '#a96b3f', tunnel: '#2a2520' },
 };
 const WOOD = new Set(['bridge', 'deck', 'rope', 'plank', 'thatch']);

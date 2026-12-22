@@ -53,11 +53,10 @@ export const healed = (hp, hurt, now) =>
 // Who may talk to whom, by voice and in writing: everyone in the room and in FFA, only the team in a team match.
 export const canTalk = (room, a, b) => room.phase !== 'play' || room.mode === 'ffa' || a.team === b.team;
 
-// The maps (layout.js and jungle.js lay them out): the playing area is |x| < x and |z| < z, below `floor` you have left
+// The maps (layout.js and canopy.js lay them out): the playing area is |x| < x and |z| < z, below `floor` you have left
 // it, and the two bases fill its ends beyond x = ±base, the Blue team's at the end `blue` (-1: west, 1: east).
 export const MAPS = {
   fortress: { name: 'Haunted Fortress', x: 45, z: 32.5, base: 38.25, blue: -1, floor: -1 },
-  jungle: { name: 'Jungle Ruins', x: 64, z: 44, base: 48, blue: 1, floor: -2.5 },
   canopy: { name: 'The Lost Canopy', x: 130, z: 100, base: 105, blue: 1, floor: -7 },
 };
 export const mapOf = map => MAPS[map] ?? MAPS.fortress;

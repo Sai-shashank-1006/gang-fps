@@ -126,7 +126,7 @@ export function shell(at) {
 }
 
 // A puff of dust behind running feet at `at`.
-let dust = 0x9a86c8; // the map's (world.js): the fortress's purple stone, the jungle's sand
+let dust = 0x9a86c8; // the map's (world.js): the fortress's purple stone, the canopy's sand
 export const setDust = color => { dust = color; };
 export function footDust(at) {
   world.add(CELL.dust, at, { way: [rand(-0.2, 0.2), 0.5, rand(-0.2, 0.2)], size: 0.1, grow: 0.28, life: 0.4, spin: rand(-2, 2), color: dust, alpha: 0.7 });
@@ -171,7 +171,7 @@ export function goldBurst(at) {
   world.add(CELL.glow, at, { size: 0.4, grow: 1.4, life: 0.25, color: 0xffd23a, alpha: 0.8, fade: 0.8 });
 }
 
-// A puff of spray where a waterfall hits the water (junglescene.js).
+// A puff of spray where a waterfall hits the water (canopyscene.js).
 export function spray(at, wide = 2.5) {
   const p = out.set(rand(-wide, wide), 0, rand(-0.4, 0.4)).add(at);
   world.add(CELL.dust, p, { way: [rand(-0.3, 0.3), rand(0.6, 1.4), rand(-0.6, 0)], size: rand(0.3, 0.5), grow: rand(0.9, 1.3), life: rand(0.8, 1.2), drag: 1, spin: rand(-1, 1), color: 0xeafcff, alpha: 0.7, fade: 0.6 });
