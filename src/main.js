@@ -23,21 +23,23 @@ import { ADS } from './optics.js';
 import { world as effectsInWorld, updateEffects, muzzleSpot } from './effects.js';
 import { showScores, addFeed, setText, mmss } from './hud.js';
 
-const renderer = new WebGLRenderer({ antialias: true });
+const renderer = new WebGLRenderer({ antialias: !isTouch }); // phones: no antialiasing, one of the dearest things for them
+renderer.info.autoReset = false; // counts the whole frame (world, menu skeleton, my gun), reset each frame
 renderer.autoClear = false; // each frame: clear, the world, clear depth, my arms and gun on top
 document.body.prepend(renderer.domElement);
 
 const scene = new Scene();
 const FOV = 75; // degrees
 const zoomed = zoom => 2 * Math.atan(Math.tan(FOV * Math.PI / 360) / zoom) * 180 / Math.PI; // the FOV that magnifies `zoom` times
-const camera = new PerspectiveCamera(FOV, 1, 0.1, 200);
+const camera = new PerspectiveCamera(FOV, 1, 0.1, isTouch ? 150 : 200); // phones draw 150 m out at most
 camera.rotation.order = 'YXZ';
 buildWorld(scene);
+if (isTouch) Object.assign(scene.fog, { near: 25, far: 145 }); // so what the far end cuts off is fog already
 initAvatars(scene);
 scene.add(tracerLines, effectsInWorld.mesh);
 
 openWardrobe(renderer);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(isTouch ? 1 : Math.min(devicePixelRatio, 1.5)); // phones: one pixel a CSS pixel; it drops to 0.75 if they can't keep up
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   viewCam.aspect = camera.aspect = innerWidth / innerHeight;
@@ -87,19 +89,26 @@ on.kill = m => {
 };
 setInterval(() => room.players.length && showScores(room, delayFrom), 3000); // the delays change
 
-// Add ?fps to the address (before any #CODE) to see the frame rate and how much is drawn.
-const fpsBox = location.search.includes('fps') &&
+// Add ?debug (or ?fps) to the address, before any #CODE, to see the frame rate and how much is drawn.
+const fpsBox = /debug|fps/.test(location.search) &&
   document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;top:4px;right:8px;color:#fff;font:14px monospace;z-index:9' }));
-let last = 0, frames = 0, fpsFrom = 0;
+let last = 0, frames = 0, fpsFrom = 0, slow = 0; // slow: seconds in a row under 40 fps
 renderer.setAnimationLoop(t => {
   const dt = Math.min(0.05, (t - last) / 1000); // player.js counts on frames of at most 0.05 s
   last = t;
-  if (fpsBox && ++frames && t - fpsFrom >= 1000) {
-    const { calls, triangles } = renderer.info.render;
-    fpsBox.textContent = `${frames} fps, ${calls} draws, ${Math.round(triangles / 1000)}k triangles`;
+  fpsFrom ||= t;
+  if (++frames && t - fpsFrom >= 1000) {
+    const fps = Math.round(frames * 1000 / (t - fpsFrom)), { calls, triangles } = renderer.info.render;
+    if (fpsBox) fpsBox.textContent = `${fps} fps, ${calls} draws, ${Math.round(triangles / 1000)}k triangles, ${renderer.getPixelRatio()}x`;
+    slow = fps < 40 && !document.hidden ? slow + 1 : 0;
+    if (isTouch && slow >= 3 && renderer.getPixelRatio() > 0.75) { // a phone that can't keep up: fewer pixels
+      renderer.setPixelRatio(0.75);
+      resize();
+    }
     frames = 0;
     fpsFrom = t;
   }
+  renderer.info.reset();
   if (room.phase === 'play') {
     if (alive) {
       stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd);
