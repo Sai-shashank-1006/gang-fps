@@ -1,8 +1,10 @@
 import { isTouch } from './input.js';
 
-// Dev: Vite forwards /room to `wrangler dev`. Production: the Worker's wss:// URL, which the Pages build gets from
-// the repository variable SERVER_URL.
-const SERVER = import.meta.env.DEV ? `ws://${location.host}` : import.meta.env.VITE_SERVER;
+// Dev: Vite forwards /room to `wrangler dev`. LAN (`npm run lan`, plain http): the computer the page came from. Online
+// (GitHub Pages, https): the Worker's wss:// URL, which the Pages build gets from the repository variable SERVER_URL.
+export const LAN = !import.meta.env.DEV && location.protocol === 'http:';
+const SERVER = import.meta.env.DEV || LAN ? `ws://${location.host}` : import.meta.env.VITE_SERVER;
+export const SEND_MS = 1000 / (LAN ? 30 : 20); // positions a second each way, as many as the room server's ticks
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // This tab's id for the server. It survives reloads, and rejoining a match with it gives back your score.
 const TOKEN = (sessionStorage.token ||= Math.random().toString(36).slice(2));

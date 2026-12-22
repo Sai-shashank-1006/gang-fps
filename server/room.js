@@ -2,7 +2,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { RULES, GUNS, HATS, healed, baseAt, outside, canTalk } from '../src/rules.js';
 
 const MAX_PLAYERS = 12;
-const TICK_MS = 250; // how often the room looks for players who have gone, and at the match clock
+// Each tick the room sends everyone one message with all the positions that came in since the last: 20 a second here, 30
+// on a LAN (lan.js sets TICK_MS). It also looks for players who have gone, and at the match clock.
+const TICK_MS = globalThis.TICK_MS ?? 50;
 const SILENT_MS = 65000; // clients say something every 3 s (a hidden tab every minute); silence means the connection died without closing
 const IDLE_MS = 180000; // 3 minutes of a match without moving, turning or firing get you kicked (a minute caught players on the pause screen)
 const LAG_MS = 250; // the network bunches shots up, so one may arrive this much sooner than its gun could fire it
@@ -48,14 +50,18 @@ export class Room extends DurableObject {
   gone = new Map(); // token → { k, d, name } of players who left this match, given back if they rejoin
 
   fetch(req) {
-    const q = new URL(req.url).searchParams;
     const [client, ws] = Object.values(new WebSocketPair());
     ws.accept();
+    this.connect(ws, new URL(req.url).searchParams);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // A new socket, here or on a LAN (lan.js): in, or closed with the reason.
+  connect(ws, q) {
     const n = this.players.length, create = q.has('create');
     const error = create && n ? [4009, 'Code taken'] : !create && !n ? [4004, 'Room not found'] : n >= MAX_PLAYERS ? [4003, 'Room is full'] : null;
     if (error) ws.close(...error);
     else this.add(ws, q);
-    return new Response(null, { status: 101, webSocket: client });
   }
 
   add(ws, q) {
@@ -148,17 +154,18 @@ export class Room extends DurableObject {
     for (const p of this.players) if (canTalk(this, pl, p)) sendTo(p, line);
   }
 
-  // A new position, passed on at once: waiting to send several together would only add delay. The dead stay hidden until
+  // A new position [x, y, z, yaw, pitch, shots, len, time, vx, vz], passed on with the next tick. The dead stay hidden until
   // their respawn time is up; leaving the map counts as a death.
   move(pl, p, now) {
-    if (!Array.isArray(p) || p.length !== 8 || !p.every(Number.isFinite)) return;
+    if (Array.isArray(p) && p.length === 8) p.push(0, 0); // an older page sends no speed
+    if (!Array.isArray(p) || p.length !== 10 || !p.every(Number.isFinite)) return;
     if (pl.dead) {
       if (now - pl.dead < RULES.respawn * 1000) return;
       this.spawn(pl, now);
     }
+    p.splice(8, 0, pl.gun); // so others draw the gun in their hand
     pl.p = p;
-    p[8] = pl.gun; // so others draw the gun in their hand
-    this.broadcast({ t: 's', p: { [pl.id]: p } }, pl);
+    pl.moved = true;
     if (outside(p[0], p[1], p[2])) this.kill(pl, null, 'out');
   }
 
@@ -250,6 +257,9 @@ export class Room extends DurableObject {
     for (const pl of this.players.filter(p => now - p.seen > SILENT_MS)) this.drop(pl, 4008, 'Timed out');
     if (this.phase === 'play') for (const pl of this.players.filter(p => now - p.active > IDLE_MS)) this.drop(pl, 4010, 'Kicked for being idle');
     if (this.phase === 'play' && now >= this.ends && this.players.length) this.end();
+    const moved = this.players.filter(p => p.moved && p.p); // one message, to everyone: each page skips its own
+    for (const p of moved) p.moved = false;
+    if (moved.length) this.broadcast({ t: 's', p: Object.fromEntries(moved.map(p => [p.id, p.p])) });
   }
 
   sendRoom() {

@@ -9,7 +9,8 @@ import { poof, footDust, world } from './effects.js';
 import { face, reach, turnBy } from './reach.js';
 import { wearHat } from './hats.js';
 import { poofSound, stepSound, landSound } from './sounds.js';
-import { newPath, addPose, stopThere, poseNow } from './replay.js';
+import { newPath, addPose, stopThere, poseNow, timing } from './replay.js';
+import { SEND_MS } from './net.js';
 
 // Other players: the SkullBonk skeleton (model.js), its legs animated from how they move and the rest of it from the
 // gun they hold, fire and reload, their colour
@@ -17,6 +18,7 @@ import { newPath, addPose, stopThere, poseNow } from './replay.js';
 // fills: 1.8 m tall, skull centred on the eye. A position of theirs is
 // [x, y, z, yaw, pitch, shots, len, time, gun], where x, y, z is the bottom ball's centre, len is how far above it the
 // top ball (their eye) is, time their own clock and gun the key of the gun they hold. replay.js makes smooth movement of them.
+timing.tick = SEND_MS; // others' positions come this far apart
 const DRAW_FAR = 120; // m: players farther away are only drawn while nothing hides them
 const DEATH_MS = 1500; // the death animation shows this long, then the body goes
 const FADE = 0.15; // s to blend from one animation to the next

@@ -38,7 +38,7 @@ export const eye = new Vector3(); // the camera: the top ball's centre
 export const pose = { len: STAND, roll: 0 }; // sent to others, so they draw and hit me as I stand
 export const EYE = RADIUS + STAND; // standing eye height above the feet
 // For footstep sounds: on the ground, ground speed in m/s, crouched, and the air time of a landing (cleared by sounds.js).
-export const feet = { ground: true, speed: 0, quiet: false, landed: 0 };
+export const feet = { ground: true, speed: 0, quiet: false, landed: 0, vx: 0, vz: 0 }; // vx, vz: how fast I really moved, m/s, sent to others
 const vel = new Vector3(), move = new Vector3();
 const headroom = new Capsule(new Vector3(), new Vector3(), RADIUS - 0.05); // thinner, so walls beside me don't count
 let airTime = 0, onFloor = false, crouch = 0, slide = 0, wasCrouch = false;
@@ -70,6 +70,8 @@ export function stepPlayer(dt, speed = 1, enemyEnd = 0) {
   feet.ground = onFloor || airTime < GROUND_GRACE;
   feet.speed = slide || !dt ? 0 : Math.hypot(collider.start.x - x0, collider.start.z - z0) / dt; // how far I really got: into a wall is no step
   feet.quiet = crouch > 0.5;
+  feet.vx = dt ? (collider.start.x - x0) / dt : 0;
+  feet.vz = dt ? (collider.start.z - z0) / dt : 0;
   const over = enemyEnd * collider.start.x - (BASE_X - RADIUS); // how far my body pokes into the enemy base
   if (enemyEnd && over > 0) {
     collider.translate(move.set(-enemyEnd * over, 0, 0));
