@@ -7,6 +7,7 @@ import { setLight, NIGHT } from './shapes.js';
 import { buildSky, updateSky } from './sky.js';
 import { buildScenery, updateScenery } from './scenery.js';
 import { buildJungle, updateJungle, DAY } from './junglescene.js';
+import { buildCanopy, updateCanopy } from './canopyscene.js';
 import { setDust } from './effects.js';
 
 export const octree = new Octree();
@@ -15,9 +16,9 @@ export const octree = new Octree();
 export const SPAWNS = [];
 export let mapNow = '';
 
-// Two maps, each built the first time it is played and then kept, hidden while the other one is on. The boxes
+// The maps, each built the first time it is played and then kept, hidden while another is on. The boxes
 // (layout.js, jungle.js) are what you bump into and what stops shots; they are never drawn: scenery.js draws the
-// haunted fortress round them, junglescene.js the jungle ruins.
+// haunted fortress round them, junglescene.js the jungle ruins, canopyscene.js the lost canopy.
 const MADE = {
   fortress(group) {
     const { BOXES, SLOPES, DECK } = layoutOf('fortress');
@@ -27,6 +28,9 @@ const MADE = {
   },
   jungle(group) {
     return { fog: buildJungle(group), light: DAY, dust: 0xd9c09a, phoneFog: [35, 145], update: updateJungle };
+  },
+  canopy(group) {
+    return { fog: buildCanopy(group), light: DAY, dust: 0xd9c09a, phoneFog: [35, 145], update: updateCanopy };
   },
 };
 const built = {};

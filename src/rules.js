@@ -58,6 +58,7 @@ export const canTalk = (room, a, b) => room.phase !== 'play' || room.mode === 'f
 export const MAPS = {
   fortress: { name: 'Haunted Fortress', x: 45, z: 32.5, base: 38.25, blue: -1, floor: -1 },
   jungle: { name: 'Jungle Ruins', x: 64, z: 44, base: 48, blue: 1, floor: -2.5 },
+  canopy: { name: 'The Lost Canopy', x: 130, z: 100, base: 105, blue: 1, floor: -7 },
 };
 export const mapOf = map => MAPS[map] ?? MAPS.fortress;
 export const MAP_X = 45, MAP_Z = 32.5, BASE_X = 38.25; // the Haunted Fortress's (layout.js, ground.js)
