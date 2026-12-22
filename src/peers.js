@@ -77,13 +77,17 @@ export function tell(m) {
 function hear(id, p, m) {
   if (Array.isArray(m)) { if (m.length === 12 && m.every((v, i) => i === 8 || Number.isFinite(v))) on.pose(id, m); }
   else if (m.ping) p.data.send(JSON.stringify({ back: m.ping }));
-  else p.ping = performance.now() - m.back;
+  else { p.ping = performance.now() - m.back; p.heardAt = performance.now(); }
 }
 setInterval(() => tell({ ping: performance.now() }), PING_MS);
 
-// How many ms a move of theirs takes to get here: half the way there and back on our straight line. Over the server it is
-// half of mine there and back and half of theirs, which I take to be as long as mine.
+// How many ms a move of theirs takes to get here. Their moves come both ways and the first to arrive is drawn
+// (avatars.js), so it is the quicker of the two: half the way there and back on our straight line (while it answers),
+// or over the server half of mine there and back and half of theirs, which I take to be as long as mine. So a slow
+// straight line never shows as lag that isn't there. 0: not known yet.
 export function delayFrom(id) {
-  const p = peers.get(id);
-  return Math.ceil(p?.pc.connectionState === 'connected' && p.ping ? p.ping / 2 : room.ping); // never 0, which means not known yet
+  const p = peers.get(id), now = performance.now();
+  const direct = p?.pc.connectionState === 'connected' && p.ping && now - p.heardAt < 2.5 * PING_MS ? p.ping / 2 : Infinity;
+  const best = Math.min(direct, room.ping || Infinity);
+  return best === Infinity ? 0 : Math.ceil(best);
 }

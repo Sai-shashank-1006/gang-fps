@@ -40,7 +40,7 @@ initRush(scene);
 scene.add(tracerLines, effectsInWorld.mesh);
 
 openWardrobe(renderer);
-renderer.setPixelRatio(isTouch ? 1 : Math.min(devicePixelRatio, 1.5)); // phones: one pixel a CSS pixel; it drops to 0.75 if they can't keep up
+renderer.setPixelRatio(isTouch ? 1 : Math.min(devicePixelRatio, 1.5)); // phones: one pixel a CSS pixel; it steps down if a device can't keep up (below)
 function resize() {
   renderer.setSize(innerWidth, innerHeight);
   viewCam.aspect = camera.aspect = innerWidth / innerHeight;
@@ -99,6 +99,8 @@ setInterval(() => room.players.length && showScores(room, delayFrom), 3000); // 
 const fpsBox = /debug|fps/.test(location.search) &&
   document.body.appendChild(Object.assign(document.createElement('div'), { style: 'position:fixed;top:4px;right:8px;color:#fff;font:14px monospace;z-index:9' }));
 let last = 0, frames = 0, fpsFrom = 0, slow = 0; // slow: seconds in a row under 40 fps
+const SHARPNESS = [1.5, 1, 0.75, 0.6]; // pixel ratios a device that can't keep up steps down through, 3 slow seconds each
+const fpsNote = document.getElementById('fps');
 renderer.setAnimationLoop(t => {
   const dt = Math.min(0.05, (t - last) / 1000); // player.js counts on frames of at most 0.05 s
   last = t;
@@ -107,10 +109,13 @@ renderer.setAnimationLoop(t => {
     const fps = Math.round(frames * 1000 / (t - fpsFrom)), { calls, triangles } = renderer.info.render;
     if (fpsBox) fpsBox.textContent = `${fps} fps, ${calls} draws, ${Math.round(triangles / 1000)}k triangles, ${renderer.getPixelRatio()}x`;
     slow = fps < 40 && !document.hidden ? slow + 1 : 0;
-    if (isTouch && slow >= 3 && renderer.getPixelRatio() > 0.75) { // a phone that can't keep up: fewer pixels
-      renderer.setPixelRatio(0.75);
+    const fewer = SHARPNESS.find(r => r < renderer.getPixelRatio() - 0.01);
+    if (slow >= 3 && fewer) { // a device that can't keep up (phone or PC): fewer pixels, and again 3 s later if still slow
+      renderer.setPixelRatio(fewer);
       resize();
+      slow = 0;
     }
+    fpsNote.textContent = room.phase === 'play' && fps < 30 && !document.hidden ? ` · ${fps} fps` : ''; // so a slow device shows as one, not as bad internet
     frames = 0;
     fpsFrom = t;
   }
