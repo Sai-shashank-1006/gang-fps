@@ -316,3 +316,8 @@ input { user-select: text; -webkit-user-select: text; }
 #rushNote { left: 50%; top: 22%; transform: translateX(-50%); font: 26px Bangers, Impact, sans-serif; letter-spacing: 1px; color: #f0e4ce; text-shadow: 3px 3px 0 #0b0910; white-space: nowrap; animation: rushNote 0.3s ease-out; }
 #rushNote.gold { color: #ffc21a; }
 @keyframes rushNote { from { transform: translateX(-50%) scale(1.4); opacity: 0; } }
+
+/* Kill badges (badges.js): one at a time in the upper middle, above the crosshair, for the killer only. Unseen
+   between its animations. */
+#badge { left: 50%; top: 33%; height: 170px; width: auto; opacity: 0; transform: translate(-50%, -50%); filter: drop-shadow(0 4px 0 #0b0910aa); }
+.touch #badge { height: calc(92 * var(--u)); top: 33%; }

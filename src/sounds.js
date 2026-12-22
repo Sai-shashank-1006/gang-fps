@@ -233,6 +233,16 @@ export function popSound(at = null) {
   sparkle(dest, t + 0.06, 6, 0.1);
 }
 
+// A kill badge popping up (badges.js): a bright two-note ding with sparkles, higher for the bigger badges (step 0 to 2).
+export function badgeSound(step = 0) {
+  const dest = place(null, 0.45);
+  if (!dest) return;
+  const t = ctx.currentTime, k = 2 ** (step * 3 / 12);
+  tone(dest, t, 'triangle', 880 * k, 900 * k, 0.07, 0.5);
+  tone(dest, t + 0.07, 'triangle', 1320 * k, 1360 * k, 0.16, 0.45);
+  sparkle(dest, t + 0.08, 5, 0.08);
+}
+
 // The Golden Skull hitting the ground: a hollow cartoon BONK, quieter with each bounce (vol).
 export function bonkSound(at = null, vol = 1) {
   const dest = place(at, 0.7 * vol);

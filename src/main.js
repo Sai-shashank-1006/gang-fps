@@ -23,6 +23,7 @@ import { showScores, addFeed, setText, mmss } from './hud.js';
 import { teamMode, homeEnd, mapOf } from './rules.js';
 import { initRush, onSkull, updateRush, suddenDeath } from './skullrush.js';
 import { updateMinimap } from './minimap.js';
+import { resetBadges, endStreak, badgesFor } from './badges.js';
 
 const renderer = new WebGLRenderer({ antialias: !isTouch }); // phones: no antialiasing, one of the dearest things for them
 renderer.info.autoReset = false; // counts the whole frame (world, menu skeleton, my gun), reset each frame
@@ -67,6 +68,7 @@ on.room = () => {
   const as = room.phase;
   if (as === joinedAs) return;
   if (room.phase === 'play') {
+    resetBadges();
     respawn(true);
     showPlayPrompt();
     chatInMatch();
@@ -88,10 +90,16 @@ on.skull = m => { // Skull Rush: the Golden Skull and the points (skullrush.js)
 on.hit = m => takeHit(m, performance.now());
 on.kill = m => {
   bonesSound(m.v === room.myId ? null : remotes.find(r => r.id === m.v)?.group.position);
-  if (m.k === room.myId && m.v !== room.myId) setTimeout(laughSound, 250);
+  if (m.k === room.myId && m.v !== room.myId) {
+    setTimeout(laughSound, 250);
+    badgesFor(m, performance.now());
+  }
   hideRemote(m.v);
   addFeed(`${m.k ? nameOf(m.k) + ' ' : ''}[${m.g.toUpperCase()}] ${nameOf(m.v)}`, m.k === room.myId || m.v === room.myId);
-  if (m.v === room.myId) die(m, performance.now());
+  if (m.v === room.myId) {
+    endStreak();
+    die(m, performance.now());
+  }
 };
 setInterval(() => room.players.length && showScores(room, delayFrom), 3000); // the delays change
 

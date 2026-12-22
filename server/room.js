@@ -200,18 +200,19 @@ export class Room extends DurableObject {
     const gun = Object.hasOwn(GUNS, g) && GUNS[g];
     if (!gun || !Array.isArray(h) || pl.dead || !this.canFire(pl, g, gun, now)) return;
     pl.shield = 0; // firing ends your own spawn shield
-    const dealt = new Map();
+    const dealt = new Map(), heads = new Set();
     for (let i = 0; i < Math.min(h.length, 2 * (gun.pellets || 1)); i += 2) {
       const v = this.players.find(p => p.id === h[i]);
       if (!this.canHurt(pl, v, now)) continue;
       const far = Math.hypot(v.p[0] - pl.p[0], v.p[1] - pl.p[1], v.p[2] - pl.p[2]) > gun.range;
       dealt.set(v, (dealt.get(v) || 0) + gun.dmg * (h[i + 1] ? gun.head ?? RULES.headshot : 1) * (far ? RULES.pastRange : 1));
+      if (h[i + 1]) heads.add(v);
     }
     for (const [v, d] of dealt) {
       v.hp = healed(v.hp, v.hurt, now) - d;
       v.hurt = now;
       if (v.hp > 0) sendTo(v, JSON.stringify({ t: 'hit', hp: v.hp }));
-      else this.kill(v, pl, g);
+      else this.kill(v, pl, g, heads.has(v));
     }
   }
 
@@ -231,15 +232,18 @@ export class Room extends DurableObject {
       (this.mode === 'ffa' || (v.team !== pl.team && baseAt(pl.p[0], this.map) < 0 && baseAt(v.p[0], this.map) < 0));
   }
 
-  // Scores a death (killer is null for leaving the map), tells everyone, and ends the match at the goal.
-  kill(v, killer, g) {
+  // Scores a death (killer is null for leaving the map), tells everyone, and ends the match at the goal. The message
+  // says if the shot that did it hit the head (h) and if it is the match's first kill (first): the killer's badges.
+  kill(v, killer, g, head = false) {
     v.dead = Date.now();
     v.d++;
     if (this.skullMatch()) this.rush.lost(v, v.dead, g === 'out'); // a carrier drops it where they fell
     v.p = null; // nowhere until they respawn
     if (killer) killer.k++;
     if (killer && this.mode === 'tdm') this.teams[killer.team]++;
-    this.broadcast({ t: 'kill', k: killer ? killer.id : 0, v: v.id, g });
+    const first = killer && !this.blooded;
+    if (killer) this.blooded = true;
+    this.broadcast({ t: 'kill', k: killer ? killer.id : 0, v: v.id, g, ...(head && { h: 1 }), ...(first && { first: 1 }) });
     if (killer && this.mode !== 'skull' && (this.mode === 'tdm' ? this.teams[killer.team] : killer.k) >= GOAL[this.mode]) this.end();
     else this.sendRoom();
   }
@@ -253,6 +257,7 @@ export class Room extends DurableObject {
     }
     this.gone.clear();
     this.teams = [0, 0];
+    this.blooded = false; // no kill yet: the next is First Blood
     this.phase = 'play';
     this.ends = now + matchTime(this.mode) * 1000;
     this.seed = Math.floor(Math.random() * 1e9);

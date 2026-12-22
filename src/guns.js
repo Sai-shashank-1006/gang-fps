@@ -41,6 +41,10 @@ function showAmmo() {
 // Aiming down sights: not during a reload, when the gun is away.
 export const aiming = () => input.aim && !reloadEnd;
 
+// My last few shots, the newest last: when, with which gun, aimed or not and crouched or not. A kill comes back from
+// the server a moment after the shot that did it, and badges.js looks here to see how it was fired.
+export const myShots = [];
+
 // Full mags and the primary in hand, on every spawn.
 export function refill() {
   ammo[0] = GUNS[loadout[0]].mag;
@@ -104,6 +108,8 @@ function shoot(g, now) {
   input.pitch = Math.min(1.5, pitch + g.kick * DEG); // recoil: the view climbs, and drifts a little sideways
   input.yaw = yaw + (Math.random() - 0.5) * g.kick * DEG;
   send({ t: 'f', g: loadout[slot], h: hits });
+  myShots.push({ at: now, g: loadout[slot], aimed: aiming(), crouched: input.crouch });
+  if (myShots.length > 8) myShots.shift();
   shotSound(loadout[slot]);
   if (hits.length) flash('crosshair', [{ background: '#f33', transform: 'scale(2.5)', offset: 0 }], 150);
 }
