@@ -61,7 +61,7 @@ if (touch) {
   flip('Aim assist', 'assist', 'Off', 'On');
 }
 flip('Crouch mode', 'crouchToggle', 'Hold', 'Toggle');
-if (!touch) flip('Sprint mode', 'sprintToggle', 'Hold', 'Toggle'); // phones: SPRINT above the joystick (input.js)
+if (!touch) flip('Sprint mode', 'sprintToggle', 'Hold', 'Toggle'); // phones: a tap on SPRINT starts a sprint, a tap ends it (input.js)
 flip('Mic mode', 'talkToggle', 'Hold', 'Toggle');
 slider('Sound volume', 'sfx', 0, 2);
 slider('Voice volume', 'voice', 0, 2);
@@ -93,7 +93,7 @@ $('done').onclick = () => { $('settings').hidden = true; waiting = null; showKey
 // Phones: the button layout. Every button and the joystick can be dragged anywhere and given its own size: the top bar
 // sizes the one touched last, or all of them after a tap beside them. Positions are kept as shares of the screen, sizes
 // as multiples of the normal one; style.css keeps the whole button on the screen, whatever its size and shape.
-const all = [...pad.querySelectorAll('button:not(#sprint), #joy')], size = $('btnSize'); // SPRINT goes with the joystick
+const all = [...pad.querySelectorAll('button, #joy')], size = $('btnSize');
 function placeButtons() {
   for (const b of all) {
     const p = settings.layout[b.id];

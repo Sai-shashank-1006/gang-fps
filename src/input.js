@@ -10,7 +10,7 @@ export const input = { x: 0, y: 0, yaw: 0, pitch: 0, jump: false, fire: false, s
 const MOUSE_SENS = 0.0022, TOUCH_SENS = 0.005; // radians per pixel at speed 1
 const DEG = Math.PI / 180;
 const JOY_DEAD = 0.12; // share of the joystick's radius: its dead centre
-const SPRINT_SHOW = 0.7, SPRINT_CONE = 30, SPRINT_KEEP = 40; // phone SPRINT shows past this share, this many degrees off forward; ends past SPRINT_KEEP
+const SPRINT_KEEP = 40; // degrees off straight forward: pushing the phone joystick further round ends a sprint
 const $ = id => document.getElementById(id);
 
 // Turns the view; aiming down sights scales it by the ADS speed.
@@ -61,19 +61,19 @@ document.addEventListener('pointerlockchange', () => { showPlayPrompt(); if (!do
 // Crouch and (on a PC) sprint are held while their key or button is down, or in toggle mode (settings) flipped by
 // each press. The phone buttons light up while on. Respawning turns them all off.
 const crouchBtn = $('crouch'), sprintBtn = $('sprint'), aimBtn = $('aim');
-let sprintLock = false, joyId = null, offered = false; // offered: the phone joystick is pushed far forward
+let sprintLock = false, joyId = null;
 function setToggles(crouch, sprint = sprintLock) {
   input.crouch = crouch;
   sprintLock = sprint;
   if (!isTouch) input.sprint = sprint;
   crouchBtn.classList.toggle('on', crouch);
 }
-// Phones: SPRINT shows just above the joystick while it is pushed far forward, and stays lit while I sprint.
+// Phones: the SPRINT button, always there (its place can be changed in the button layout): a tap starts a sprint, a
+// tap ends it; it is lit while I sprint.
 function setSprint(on) {
   if (on && !input.sprint) setToggles(false); // starting a sprint stands me up
   input.sprint = on;
   sprintBtn.classList.toggle('on', on);
-  sprintBtn.hidden = !on && !offered;
 }
 // Phones, every frame after moving: aiming, firing, reloading or crouching ends a sprint (a crouch while sprinting has
 // started its slide by now).
@@ -162,8 +162,8 @@ addEventListener('devicemotion', e => {
   look(-yaw, -tilt, settings.gyroSens * DEG * dt);
 });
 
-// Phone: a thumb on the joystick or anywhere in the left 40% brings the joystick under it (pushed far forward, it shows
-// SPRINT above it: a tap, or sliding the thumb onto it, sprints), the rest is drag-to-look.
+// Phone: a thumb on the joystick or anywhere in the left 40% brings the joystick under it, the rest is drag-to-look.
+// A sprint (SPRINT button) ends on letting go of the joystick or pushing it well off forward.
 // Each finger is tracked by pointerId. Buttons with data-hold set that input flag while pressed; FIRE also looks
 // (data-look), so one thumb can shoot and aim; the left FIRE only if chosen in Settings. AIM toggles aiming down
 // sights; ❚❚ pauses; 🎤 and 💬 talk (voice.js, chat.js).
@@ -201,9 +201,6 @@ if (isTouch) {
       joy.style.left = ox + 'px';
       joy.style.top = oy + 'px';
       joy.classList.add('live');
-      const r = joy.getBoundingClientRect(); // SPRINT goes just above it
-      sprintBtn.style.setProperty('--jx', r.left + r.width / 2 + 'px');
-      sprintBtn.style.setProperty('--jy', r.top + 'px');
       return;
     }
     looks[e.pointerId] = { x: e.clientX, y: e.clientY };
@@ -213,9 +210,7 @@ if (isTouch) {
     if (e.pointerId === joyId) {
       let dx = e.clientX - ox, dy = e.clientY - oy;
       const len = Math.hypot(dx, dy), off = Math.abs(Math.atan2(dx, -dy)) * 180 / Math.PI; // degrees from straight forward
-      offered = len >= radius * SPRINT_SHOW && off <= SPRINT_CONE;
-      const b = sprintBtn.getBoundingClientRect(), onBtn = !sprintBtn.hidden && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom;
-      setSprint(input.sprint ? off <= SPRINT_KEEP && len >= radius * JOY_DEAD : onBtn); // the thumb slid onto it
+      if (input.sprint && len >= radius * JOY_DEAD && off > SPRINT_KEEP) setSprint(false); // pushed well off forward
       if (len > radius) { dx *= radius / len; dy *= radius / len; }
       const live = len >= radius * JOY_DEAD; // a resting thumb doesn't push
       input.x = live ? dx / radius : 0;
@@ -231,7 +226,6 @@ if (isTouch) {
   const end = e => {
     if (e.pointerId === joyId) { // back to its place
       joyId = null;
-      offered = false;
       setSprint(false);
       input.x = input.y = 0;
       joy.classList.remove('live');

@@ -97,7 +97,7 @@ canvas { display: block; }
 #touch #fire { --d: 90; --b: 124; background: #f443; }
 #touch #fire2 { --d: 70; --l: 36; --b: 200; right: auto; left: calc(max(0, var(--l) - var(--g)) * var(--u) + var(--sl)); background: #f443; }
 #touch #crouch { --d: 64; --r: 124; --f: 11; }
-#touch #sprint { --d: 64; --f: 11; right: auto; bottom: auto; left: var(--jx); top: var(--jy); transform: translate(-50%, calc(-100% - 8px)); } /* just above the joystick */
+#touch #sprint { --d: 64; --r: 124; --b: 104; --f: 11; } /* above CROUCH */
 #touch #reload { --d: 56; --r: 200; }
 #touch #aim { --d: 64; --r: 200; --b: 100; --f: 12; }
 #touch :is(#pause, #mic, #say) {
