@@ -24,6 +24,9 @@ export function respawn(fresh) {
   $('dead').hidden = true;
 }
 
+// My health now, as the health bar shows it (0 when dead).
+export const myHp = now => (alive ? healed(hp, hurtAt, now) : 0);
+
 // The server hit me: { hp } is what's left. From there it heals me the way the health bar shows.
 export function takeHit(m, now) {
   hp = m.hp;

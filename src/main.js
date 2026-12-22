@@ -97,7 +97,7 @@ on.kill = m => {
   hideRemote(m.v);
   addFeed(`${m.k ? nameOf(m.k) + ' ' : ''}[${m.g.toUpperCase()}] ${nameOf(m.v)}`, m.k === room.myId || m.v === room.myId);
   if (m.v === room.myId) {
-    endStreak();
+    endStreak(m.k);
     die(m, performance.now());
   }
 };
