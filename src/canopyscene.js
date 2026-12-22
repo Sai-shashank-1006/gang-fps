@@ -55,10 +55,10 @@ export function buildCanopy(group) {
     m.position.set(x, WATER, z);
     group.add(m);
   }
-  // the sky: a dome round the camera, drawn behind everything
-  const g = new SphereGeometry(180, 24, 12), pos = g.attributes.position, col = [], c = new Color();
+  // the sky: a dome round the camera, drawn behind everything; inside what phones draw (150 m), or its middle is cut away
+  const g = new SphereGeometry(140, 24, 12), pos = g.attributes.position, col = [], c = new Color();
   for (let i = 0; i < pos.count; i++) {
-    const k = pos.getY(i) / 180;
+    const k = pos.getY(i) / 140;
     if (k < -0.02) c.set(0x3f7f4a); else c.set(0xd8f1fb).lerp(new Color(0x7cc6f2), Math.min(1, k * 3));
     col.push(c.r, c.g, c.b);
   }
