@@ -61,7 +61,7 @@ if (touch) {
   flip('Aim assist', 'assist', 'Off', 'On');
 }
 flip('Crouch mode', 'crouchToggle', 'Hold', 'Toggle');
-if (!touch) flip('Sprint mode', 'sprintToggle', 'Hold', 'Toggle'); // phones: a tap on SPRINT starts a sprint, a tap ends it (input.js)
+flip('Sprint mode', 'sprintToggle', 'Hold', 'Toggle'); // phones: SPRINT toggled on runs ahead by itself (input.js)
 flip('Mic mode', 'talkToggle', 'Hold', 'Toggle');
 slider('Sound volume', 'sfx', 0, 2);
 slider('Voice volume', 'voice', 0, 2);

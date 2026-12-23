@@ -1,6 +1,6 @@
 import './style.css';
 import { WebGLRenderer, Scene, PerspectiveCamera } from 'three';
-import { input, isTouch, showPlayPrompt, phoneSprint } from './input.js';
+import { input, isTouch, showPlayPrompt } from './input.js';
 import { settings } from './settings.js';
 import { initWorld, loadMap, updateWorld, SPAWNS } from './world.js';
 import { eye, pose, feet, placePlayer, stepPlayer, updatePose, sprinting } from './player.js';
@@ -13,7 +13,7 @@ import { startMenu, renderMenu } from './lobby.js';
 import { updateVoice } from './voice.js';
 import { chatInMatch } from './chat.js';
 import { openWardrobe, drawStage } from './wardrobe.js';
-import { heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot, reloadWindow } from './guns.js';
+import { heldKey, heldGun, aiming, fireGun, phoneAim, remoteShot } from './guns.js';
 import { alive, respawn, takeHit, die, updateLife } from './life.js';
 import { tracerLines, updateTracers } from './tracers.js';
 import { viewScene, viewCam, updateViewModel, lowerSights, muzzleInWorld } from './viewmodel.js';
@@ -132,7 +132,6 @@ renderer.setAnimationLoop(t => {
     if (alive) {
       stepPlayer(dt, heldGun().moveSpeed || 1, enemyEnd, mapOf(room.map).base);
       updatePose(dt);
-      phoneSprint(!!reloadWindow());
       mySteps(dt, feet);
       if (isTouch && input.fire && settings.assist) phoneAim(dt);
       fireGun(t, input.fire);
