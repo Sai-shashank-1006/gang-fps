@@ -152,7 +152,8 @@ function steer(tx, tz, step) {
 
 // Once a frame, after moving: slide and crouch head toward what the input asks, as far as the world allows.
 export function updatePose(dt) {
-  if (input.crouch && !wasCrouch && sprinting() && onFloor && Math.hypot(vel.x, vel.z) > SLIDE_FROM) {
+  // feet.ground, not onFloor: on flat ground onFloor is only true every other sub-step, so it was almost never true here
+  if (input.crouch && !wasCrouch && sprinting() && feet.ground && Math.hypot(vel.x, vel.z) > SLIDE_FROM) {
     slide = SLIDE_TIME;
     const k = SLIDE_SPEED / Math.hypot(vel.x, vel.z);
     vel.x *= k;
