@@ -321,3 +321,5 @@ input { user-select: text; -webkit-user-select: text; }
    between its animations. */
 #badge { left: 50%; top: 33%; height: 170px; width: auto; opacity: 0; transform: translate(-50%, -50%); filter: drop-shadow(0 4px 0 #0b0910aa); }
 .touch #badge { height: calc(92 * var(--u)); top: 33%; }
+#badge.small { height: 115px; } /* a plain KILL! */
+.touch #badge.small { height: calc(62 * var(--u)); }

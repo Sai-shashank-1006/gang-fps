@@ -1,6 +1,6 @@
 import { Ray, Vector3 } from 'three';
 import { input } from './input.js';
-import { eye, collider, feet } from './player.js';
+import { eye, collider, feet, sliding } from './player.js';
 import { octree, sees } from './world.js';
 import { remotes } from './avatars.js';
 import { room, send } from './net.js';
@@ -108,7 +108,7 @@ function shoot(g, now) {
   input.pitch = Math.min(1.5, pitch + g.kick * DEG); // recoil: the view climbs, and drifts a little sideways
   input.yaw = yaw + (Math.random() - 0.5) * g.kick * DEG;
   send({ t: 'f', g: loadout[slot], h: hits });
-  myShots.push({ at: now, g: loadout[slot], aimed: aiming(), crouched: input.crouch, air: !feet.ground });
+  myShots.push({ at: now, g: loadout[slot], aimed: aiming(), crouched: input.crouch, air: !feet.ground, slide: sliding() });
   if (myShots.length > 8) myShots.shift();
   shotSound(loadout[slot]);
   if (hits.length) flash('crosshair', [{ background: '#f33', transform: 'scale(2.5)', offset: 0 }], 150);
