@@ -155,6 +155,15 @@ export function landSound(hard, at = null) {
   for (let i = 0; i < (hard ? 5 : 3); i++) clack(dest, t + rnd(0, 0.12), rnd(800, 1600), 0.5);
 }
 
+// A slide: a long scrape along the floor, falling in pitch as it slows, with a few bones knocking.
+export function slideSound(at = null) {
+  const dest = place(at, 0.35);
+  if (!dest) return;
+  const t = ctx.currentTime;
+  hiss(dest, t, 'bandpass', 1800, 450, 3, 1.0, 0.5, 0.03);
+  for (let i = 0; i < 3; i++) clack(dest, t + rnd(0.02, 0.5), rnd(900, 1400), 0.3);
+}
+
 // Someone dies: they fall with a thud, bones scatter, and the skull bounces away.
 export function bonesSound(at = null) {
   const dest = place(at, 0.6);
@@ -209,9 +218,10 @@ export function laughSound() {
   });
 }
 
-// Every frame of mine while alive: footsteps by the distance walked, and a landing. Crouching is silent: sneaking works.
+// Every frame of mine while alive: footsteps by the distance walked, a landing and a slide. Crouching is silent: sneaking works.
 let walked = 0;
 export function mySteps(dt, feet) {
+  if (feet.slid) { slideSound(); feet.slid = false; }
   if (feet.landed) { landSound(feet.landed > 0.5); feet.landed = 0; walked = 0; }
   if (!feet.ground || feet.speed < 1) return void (walked = Math.min(walked, 0.6));
   walked += feet.speed * dt;

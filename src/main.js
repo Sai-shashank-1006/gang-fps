@@ -3,7 +3,7 @@ import { WebGLRenderer, Scene, PerspectiveCamera } from 'three';
 import { input, isTouch, showPlayPrompt } from './input.js';
 import { settings } from './settings.js';
 import { initWorld, loadMap, updateWorld, SPAWNS } from './world.js';
-import { eye, pose, feet, placePlayer, stepPlayer, updatePose, sprinting } from './player.js';
+import { eye, pose, feet, placePlayer, stepPlayer, updatePose, sprinting, sliding } from './player.js';
 import { mySteps, bonesSound, laughSound } from './sounds.js';
 import { remotes, initAvatars, syncRemotes, setRemote, hideRemote, reloadRemote, updateRemotes } from './avatars.js';
 import { room, on, nameOf } from './net.js';
@@ -141,7 +141,7 @@ renderer.setAnimationLoop(t => {
     if (suddenDeath()) setText('clock', 'SUDDEN DEATH');
     else setText('clock', Math.max(0, Math.ceil((endsAt - t) / 1000)), mmss);
   }
-  const fov = alive && aiming() ? zoomed(ADS[heldKey()].zoom) : FOV + (isTouch && alive && sprinting() ? 6 : 0); // phones: a little wider while sprinting
+  const fov = alive && aiming() ? zoomed(ADS[heldKey()].zoom) : FOV + (alive && sliding() ? 10 : isTouch && alive && sprinting() ? 6 : 0); // wider while sliding, and on phones while sprinting
   if (camera.fov !== fov) { // zoom in or out over about 0.1 s
     camera.fov = Math.abs(fov - camera.fov) < 0.5 ? fov : camera.fov + (fov - camera.fov) * Math.min(1, 15 * dt);
     camera.updateProjectionMatrix();

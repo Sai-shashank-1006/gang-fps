@@ -19,7 +19,9 @@ const LAND_KEEP = 0.5, LAND_AFTER = 0.2; // landing after LAND_AFTER s in the ai
 export const RADIUS = 0.35, STAND = 1.1, CROUCH = 0.4;
 const STEPS = 5, MAX_SPEED = 15; // physics sub-steps a frame; m/s
 const SPRINT = 1.4; // speed while sprinting; crouching halves it
-const SLIDE_FROM = 5, SLIDE_SPEED = 11, SLIDE_TIME = 0.8, SLIDE_FRICTION = 1.5; // m/s needed, m/s, s, damping
+// Slide (crouch while sprinting): from SLIDE_SPEED for SLIDE_TIME, slowing by SLIDE_FRICTION, about 10 m on flat ground;
+// it bends toward where I look by up to SLIDE_TURN radians a second.
+const SLIDE_FROM = 5, SLIDE_SPEED = 13, SLIDE_TIME = 1.3, SLIDE_FRICTION = 0.9, SLIDE_TURN = 1.2; // m/s needed, m/s, s, damping, rad/s
 // Wall run: jump at a wall while moving fast along it, holding forward. You run along it for up to WALLRUN_TIME,
 // barely sinking, and jump off it with a push away from it. One wall run per jump: landing gives the next one,
 // so wall jumps can't climb (jump 1.67 m + lift 0.38 m + wall jump 1.67 m = 3.7 m, under the 4 m blocks).
@@ -38,7 +40,7 @@ export const eye = new Vector3(); // the camera: the top ball's centre
 export const pose = { len: STAND, roll: 0 }; // sent to others, so they draw and hit me as I stand
 export const EYE = RADIUS + STAND; // standing eye height above the feet
 // For footstep sounds: on the ground, ground speed in m/s, crouched, and the air time of a landing (cleared by sounds.js).
-export const feet = { ground: true, speed: 0, quiet: false, landed: 0, vx: 0, vz: 0 }; // vx, vz: how fast I really moved, m/s, sent to others
+export const feet = { ground: true, speed: 0, quiet: false, landed: 0, slid: false, vx: 0, vz: 0 }; // vx, vz: how fast I really moved, m/s, sent to others
 const vel = new Vector3(), move = new Vector3();
 const headroom = new Capsule(new Vector3(), new Vector3(), RADIUS - 0.05); // thinner, so walls beside me don't count
 let airTime = 0, onFloor = false, crouch = 0, slide = 0, wasCrouch = false;
@@ -63,6 +65,7 @@ export function placePlayer(pos) {
 export const sprinting = () => input.sprint && input.y > 0 && crouch < 0.5 && !slide;
 // Moving as fast as a sprint may: sprinting, sliding or on a wall (sent to the others and the server, pose.js).
 export const fast = () => sprinting() || slide > 0 || wallRun > 0;
+export const sliding = () => slide > 0;
 
 // One frame of movement in STEPS sub-steps. Frames are at most 0.05 s (main.js) and speed is capped, so a sub-step
 // moves at most 15 × 0.01 = 0.15 m, well under the 0.35 m radius: sprinting or sliding can't skip through a wall.
@@ -109,10 +112,13 @@ function subStep(dt, speed) {
       vel.x = vel.x * k - wallN.x;
       vel.z = vel.z * k - wallN.z;
     }
-  } else if (slide) { // no steering mid-slide, only friction
-    const f = Math.exp(-SLIDE_FRICTION * dt);
-    vel.x *= f;
-    vel.z *= f;
+  } else if (slide) { // friction, and a gentle turn toward where I look
+    const sp = Math.hypot(vel.x, vel.z) * Math.exp(-SLIDE_FRICTION * dt);
+    let a = Math.atan2(vel.x, vel.z);
+    const d = ((Math.atan2(-s, -c) - a) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; // -π..π to my view
+    a += Math.max(-SLIDE_TURN * dt, Math.min(SLIDE_TURN * dt, d));
+    vel.x = Math.sin(a) * sp;
+    vel.z = Math.cos(a) * sp;
   } else if (!grounded) steer(tx, tz, AIR_ACCEL * dt);
   else if (Math.hypot(tx, tz) < MIN_SPEED) vel.x = vel.z = 0; // no keys (or barely any) on the ground: stop dead
   else steer(tx, tz, speed * dt / ((tx || tz) && tx * vel.x + tz * vel.z >= 0 ? ACCEL_TIME : STOP_TIME));
@@ -155,6 +161,7 @@ export function updatePose(dt) {
   // feet.ground, not onFloor: on flat ground onFloor is only true every other sub-step, so it was almost never true here
   if (input.crouch && !wasCrouch && sprinting() && feet.ground && Math.hypot(vel.x, vel.z) > SLIDE_FROM) {
     slide = SLIDE_TIME;
+    feet.slid = true; // the scrape (sounds.js)
     const k = SLIDE_SPEED / Math.hypot(vel.x, vel.z);
     vel.x *= k;
     vel.z *= k;
